@@ -29,7 +29,7 @@ jobs:
       # 1) A test app you can install on your own phone (debug build, test ads)
       - name: Build debug APK
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: bash gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: stickman-debug-apk
