@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stickman vs. the Gate</title>
+<meta name="claude:search" content="A keyboard-controlled trap platformer for PC. A stickman runs and jumps to reach the gate across one hundred short levels. Most hide more than one surprise, some hide none, and some traps are random, such as collapsing floors, a gate that runs away, falling spikes, a fake gate and flipped controls. Hand-drawn notebook look with a death counter.">
+<style>
+:root{--bg:#cdd9e3;--paper:#e6eef5;--ink:#14202b;--grid:#c3d2de;--trap:#d6322e;--gate:#1f8f5f;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1621;--paper:#172230;--ink:#e8eef3;--grid:#243448;--trap:#ff5a52;--gate:#4fd69a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1621;--paper:#172230;--ink:#e8eef3;--grid:#243448;--trap:#ff5a52;--gate:#4fd69a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:20px/1.4 "Patrick Hand","Comic Sans MS","Chalkboard SE","Segoe Print","Bradley Hand",cursive;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;display:flex;justify-content:center}
+main{width:100%;max-width:960px;padding:16px}
+h1{margin:0 0 6px;font-size:32px;font-weight:400}
+#hud{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px}
+canvas{display:block;width:100%;height:auto;border:3px solid var(--ink);border-radius:6px;background:var(--paper)}
+#msg{min-height:1.4em;margin:10px 0 4px;font-size:24px;color:var(--trap)}
+.keys{margin:0;opacity:.75;font-size:17px}
+#hud{align-items:center}#wrap{position:relative}#sel{position:absolute;inset:0;background:var(--paper);border:3px solid var(--ink);border-radius:6px;padding:12px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;align-content:start}#sel[hidden]{display:none}.st{grid-column:1/-1;font-size:26px}#hud button,#sel button{font:inherit;color:var(--ink);background:var(--bg);border:2px solid var(--ink);border-radius:6px;padding:2px 10px;cursor:pointer}#sel button{display:flex;flex-direction:column;align-items:center;padding:4px}#sel button b{font-weight:400;font-size:22px}#sel button small{font-size:13px;line-height:1.1}#sel button.done{background:var(--gate);color:var(--paper)}
+#opts{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+#opts button{font:inherit;font-size:17px;color:var(--ink);background:var(--bg);border:2px solid var(--ink);border-radius:6px;padding:2px 10px;cursor:pointer;touch-action:manipulation}
+#opts button[hidden]{display:none}
+#sel .rp{grid-column:1/-1;flex-direction:row}
+#sel .tools{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}#sel .tools button{flex:1 1 auto;flex-direction:row;padding:6px 10px;font-size:16px}
+#tc{display:none;justify-content:space-between;gap:12px;margin-top:8px;touch-action:none}
+@media (pointer:coarse){#tc{display:flex}}
+#tc .g{display:flex;gap:10px}
+#tc button{font:inherit;font-size:26px;min-width:76px;min-height:70px;color:var(--ink);background:var(--bg);border:3px solid var(--ink);border-radius:12px;touch-action:none}
+#tc button.on{background:var(--ink);color:var(--paper)}
+#nm{position:absolute;inset:0;background:var(--paper);border:3px solid var(--ink);border-radius:6px;display:flex;align-items:center;justify-content:center;text-align:center;z-index:5}
+#nm[hidden]{display:none}
+#nm .bx{display:flex;flex-direction:column;gap:10px;align-items:center;padding:12px;max-width:92%}
+#nm .tt{font-size:34px}
+#nm input{font:inherit;font-size:24px;color:var(--ink);background:var(--bg);border:3px solid var(--ink);border-radius:8px;padding:6px 12px;text-align:center;width:min(320px,80vw)}
+#nm button{font:inherit;font-size:26px;color:var(--paper);background:var(--gate);border:3px solid var(--ink);border-radius:10px;padding:6px 28px;cursor:pointer}
+#nh{min-height:1.4em;font-size:18px;opacity:.8}
+
+/* ---- Fit to screen: the page never scrolls; the game board scales to the space left ---- */
+html{height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none}
+body{height:100%;min-height:0;overflow:hidden}
+main{height:100%;display:flex;flex-direction:column;padding:10px 16px}
+h1{flex:none;font-size:clamp(18px,4.5vh,32px);margin:0 0 4px}
+#hud,#msg,#opts,#tc,.keys{flex:none}
+#stage{flex:1 1 0;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center}
+#wrap{flex:none;width:min(100cqw,calc(100cqh*16/9));aspect-ratio:16/9}
+canvas{width:100%;height:100%}
+@media (max-height:600px) and (pointer:fine){h1{display:none}.keys{font-size:13px;line-height:1.3}main{padding-top:6px;padding-bottom:6px}}
+
+/* ---- Fixed slots so changing text never moves buttons (phones / narrow windows) ---- */
+@media (pointer:coarse),(max-width:700px){
+ main{padding:6px 12px}
+ h1{font-size:20px}
+ #hud{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;height:2.7em;overflow:hidden;font-size:15px;line-height:1.3;margin-bottom:6px}
+ #lvl,#dth{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+ #dth{text-align:right}
+ #msg{height:3.9em;min-height:0;font-size:17px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;margin:6px 0 4px}
+ #opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:4px 0}
+ #opts button{font-size:15px;padding:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:36px}
+ #opts button[hidden]{display:block;visibility:hidden}
+ #nh{min-height:2.6em;font-size:14px}
+ #nm .bx{gap:5px;padding:6px}
+ #nm .tt{font-size:22px}
+ #nm label{font-size:15px}
+ #nm input{font-size:18px;padding:3px 8px}
+ #nm button{font-size:20px;padding:3px 22px}
+}
+@media (pointer:coarse){
+ .keys{display:none}
+ #tc{margin-top:6px}
+}
+@media (pointer:coarse) and (max-height:720px){#tc button{min-height:56px;min-width:70px}}
+/* Phone held sideways: one compact row of options, controls float over the bottom corners */
+@media (pointer:coarse) and (orientation:landscape){
+ h1{display:none}
+ main{padding:4px 12px}
+ #hud{height:30px;font-size:13px;margin-bottom:3px;align-items:center}
+ #lvl,#dth{-webkit-line-clamp:1}
+ #msg{height:2.7em;font-size:14px;-webkit-line-clamp:2;margin:3px 0 2px}
+ #opts{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:2px 0 0}
+ #opts button{font-size:12px;min-height:30px;padding:2px}
+ #tc{position:fixed;left:0;right:0;margin:0;max-width:none;bottom:calc(86px + env(safe-area-inset-bottom,0px));padding:0 calc(10px + env(safe-area-inset-right,0px)) 0 calc(10px + env(safe-area-inset-left,0px));pointer-events:none;z-index:20}
+ #tc button{pointer-events:auto;opacity:.75;min-height:50px;min-width:50px;padding:0 6px;font-size:20px}
+ #tc .g{gap:8px}
+ #stage{padding-left:calc(140px + env(safe-area-inset-left,0px));padding-right:calc(140px + env(safe-area-inset-right,0px))}
+}
+
+/* ---- Home screen and larger buttons ---- */
+#home{position:fixed;inset:0;z-index:30;background:var(--paper);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px calc(env(safe-area-inset-bottom,0px) + 8px)}
+#home[hidden]{display:none}
+#ht{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#home button,#home input{font:inherit;font-size:21px;color:var(--ink);background:var(--bg);border:3px solid var(--ink);border-radius:12px;min-height:52px;padding:4px 14px;touch-action:manipulation}
+#home button.sel{background:var(--ink);color:var(--paper)}
+#home button.done{border-color:var(--gate);color:var(--gate)}
+#home button.big{background:var(--gate);color:var(--paper);font-size:30px;min-height:68px}
+#hb{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px 0;text-align:center}
+#hb>:first-child{margin-top:auto}#hb>:last-child{margin-bottom:auto}
+#hb>button{width:min(340px,100%);flex:none}
+#hb h2{margin:0;font-size:40px;line-height:1.1;font-weight:400}#hb p{margin:0}
+.lv{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:8px;width:100%}
+#lv{font:inherit;color:var(--ink);background:var(--bg);border:2px solid var(--ink);border-radius:8px;min-height:30px}
+#opts button{min-height:44px!important;font-size:17px!important}
+@media (pointer:coarse){#tc button{min-width:88px!important;min-height:80px!important;font-size:28px!important}}
+@media (pointer:coarse) and (orientation:landscape){#opts button{min-height:38px!important;font-size:14px!important}
+ #tc button{min-width:64px!important;min-height:62px!important;font-size:22px!important}#stage{padding-left:calc(154px + env(safe-area-inset-left,0px));padding-right:calc(154px + env(safe-area-inset-right,0px))}}
+</style>
+</head>
+<body>
+<div id="home"><div id="ht"><button type="button" data-t="start">Start</button><button type="button" data-t="levels">Levels</button><button type="button" data-t="mode">Mode</button><button type="button" data-t="options">Options</button></div><div id="hb"></div></div>
+<main>
+<h1>Stickman vs. the Gate</h1>
+<div id="hud"><span id="lvl"></span><button id="lv" type="button">Levels (L)</button><span id="dth"></span></div>
+<div id="stage"><div id="wrap"><canvas id="c" width="800" height="450"></canvas><div id="sel" hidden></div><div id="nm"><div class="bx"><div class="tt">Stickman vs. the Gate</div><label for="ni">Who’s playing?</label><input id="ni" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Your name"><button id="go" type="button">Play</button><div id="nh"></div></div></div></div></div>
+<p id="msg"></p>
+<div id="opts"><button id="pl" type="button"></button><button id="snd" type="button"></button><button id="mus" type="button"></button><button id="rs" type="button">Restart (R)</button><button id="pa" type="button">Pause (P)</button><button id="fs" type="button">Fullscreen</button><button id="sk" type="button" hidden>Skip level (N)</button></div>
+<div id="tc"><div class="g"><button data-k="arrowleft" aria-label="Left">◀</button><button data-k="arrowright" aria-label="Right">▶</button></div><div class="g"><button data-k="shift">Dash</button><button data-k="arrowup" aria-label="Jump">Jump</button></div></div>
+<p class="keys">Move: arrow keys or A/D. Jump: Space or W. Restart level: R. Pick a level: L. Dash: Shift. Pause: P. Mute: M.</p>
+</main>
+<script>
+const G=400,cv=document.getElementById('c'),ctx=cv.getContext('2d',{alpha:false}),$=id=>document.getElementById(id);
+let C={},idx=0,S,P,dead=0,won=0,deaths=0,mem={},ld=0,mo=0,cl=new Set();
+let skin=0,unl=new Set([0]),showTm=0,dly={},snd=1,mus=0,sv={},pname='',nmo=1,started=0,bub=null,cel=0,fw=[],bt={},ach=new Set(),tt=0,lt=0,idle=0,pz=0,home=1,toast=null,parts=[];const SK='stickmanGateSave',NK='stickmanGateName';
+const pkey=()=>SK+':'+(pname||'guest').toLowerCase();
+function rd(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
+function wr(k,o){try{localStorage.setItem(k,JSON.stringify(o))}catch(e){}}
+function profile(){sv=rd(pkey())||{};bt=sv.b||{};ach=new Set(sv.a||[]);tt=+sv.t||0;cl=new Set(sv.cl||[]);deaths=+sv.d||0;snd=sv.s===0?0:1;mus=sv.m?1:0;skin=+sv.sk||0;unl=new Set(sv.us||[0]);unl.add(0);if(!unl.has(skin))skin=0;showTm=sv.tm?1:0;dly=sv.dl||{}}
+try{pname=localStorage.getItem(NK)||''}catch(e){}
+let hadName=!!pname;if(!pname)pname='Player1';profile();
+function save(){if(nmo)return;wr(pkey(),{cl:[...cl],d:deaths,i:idx,s:snd?1:0,m:mus?1:0,b:bt,a:[...ach],t:tt,sk:skin,us:[...unl],tm:showTm?1:0,dl:dly})}
+/* ===== Portal SDK + ads (CrazyGames / Poki). Nothing loads when the game runs on your own site. =====
+   Test it anywhere:  yourfile.html?portal=test   (fake 3-second ads)
+   Force a portal:    ?portal=crazygames  or  ?portal=poki  (CrazyGames SDK also works on localhost) */
+const HIDE_FS=true;
+const HIDE_SHARE=false;/* portals don't allow outside links: portal builds set this to true */
+const SHARE_URL='https://samuel-ayman.itch.io/stickman-vs-the-gate';/* change to your Google Play link once the app is live *//* portals provide their own fullscreen; custom fullscreen buttons are not allowed on CrazyGames */
+const FORCE_PORTAL='admob';/* optional: set to 'test' to always run in test mode (then set back to '' before uploading to a portal) */
+const AD={p:'none',ok:0,busy:0,play:0,last:0,sdk:null};
+(function(){const q=new URLSearchParams(location.search).get('portal')||(location.hash.match(/portal=(\w+)/)||[])[1]||FORCE_PORTAL,r=[document.referrer,location.hostname].concat(location.ancestorOrigins?[...location.ancestorOrigins]:[]).join(' ');
+ AD.p=['crazygames','poki','test','admob','none'].includes(q)?q:(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())?'admob':/crazygames/i.test(r)?'crazygames':/poki/i.test(r)?'poki':'none'})();
+/* Android app ads (Google AdMob). These are Google's TEST ad ids: replace with yours and set testing:false before publishing. */
+const ADMOB={testing:true,interstitial:'ca-app-pub-3940256099942544/1033173712',rewarded:'ca-app-pub-3940256099942544/5224354917'};
+function admobPrep(kind){try{const A=AD.sdk;kind==='rewarded'?A.prepareRewardVideoAd({adId:ADMOB.rewarded,isTesting:ADMOB.testing}).catch(()=>{}):A.prepareInterstitial({adId:ADMOB.interstitial,isTesting:ADMOB.testing}).catch(()=>{})}catch(e){}}
+async function admobStart(){const A=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.AdMob;if(!A)return;AD.sdk=A;
+ try{const ci=await A.requestConsentInfo();AD.privacy=ci.privacyOptionsRequirementStatus==='REQUIRED';if(ci.isConsentFormAvailable&&ci.status==='REQUIRED')await A.showConsentForm()}catch(e){}
+ try{await A.initialize({initializeForTesting:ADMOB.testing})}catch(e){return}
+ A.addListener('interstitialAdDismissed',()=>{admobPrep('interstitial');AD.fin&&AD.fin(true)});
+ A.addListener('interstitialAdFailedToShow',()=>{admobPrep('interstitial');AD.fin&&AD.fin(false)});
+ A.addListener('onRewardedVideoAdReward',()=>{AD.rw=1});
+ A.addListener('onRewardedVideoAdDismissed',()=>{admobPrep('rewarded');AD.fin&&AD.fin(!!AD.rw)});
+ A.addListener('onRewardedVideoAdFailedToShow',()=>{admobPrep('rewarded');AD.fin&&AD.fin(false)});
+ AD.ok=1;admobPrep('interstitial');admobPrep('rewarded')}
+const adOn=()=>AD.ok&&AD.p!=='none';
+if(HIDE_FS){const f=$('fs');if(f)f.remove()}
+function loadJs(u){return new Promise((res,rej)=>{const e=document.createElement('script');e.src=u;e.onload=res;e.onerror=rej;document.head.appendChild(e)})}
+AD.init=async()=>{try{
+ if(AD.p==='crazygames'){if(!window.CrazyGames)await loadJs('https://sdk.crazygames.com/crazygames-sdk-v3.js');const s=window.CrazyGames&&window.CrazyGames.SDK;if(s){await s.init();if(s.environment!=='disabled'){AD.sdk=s;AD.ok=1}}}
+ else if(AD.p==='poki'){if(!window.PokiSDK)await loadJs('https://game-cdn.poki.com/scripts/v2/poki-sdk.js');if(window.PokiSDK){try{await window.PokiSDK.init()}catch(e){}AD.sdk=window.PokiSDK;AD.ok=1;try{AD.sdk.gameLoadingFinished()}catch(e){}}}
+ else if(AD.p==='admob')await admobStart();
+ else if(AD.p==='test')AD.ok=1;
+}catch(e){}
+ AD.last=AD.p==='test'?0:Date.now();AD.play=0;if(AD.p==='test')testBadge();opts();AD.sync()};
+/* tells the portal when the player is actually playing (needed for their stats and ad timing) */
+AD.sync=()=>{const pl=!!started&&!(won||mo||nmo||pz||home||AD.busy);if(pl===!!AD.play)return;AD.play=pl;if(!AD.sdk)return;
+ try{if(AD.p==='crazygames')pl?AD.sdk.game.gameplayStart():AD.sdk.game.gameplayStop();else if(AD.p==='poki')pl?AD.sdk.gameplayStart():AD.sdk.gameplayStop()}catch(e){}};
+/* AD.show('midgame'|'rewarded') -> Promise<boolean>: true only if the ad was watched. Game pauses and mutes while it runs. */
+AD.show=type=>new Promise(res=>{
+ if(!AD.ok||AD.p==='none'||AD.busy)return res(false);
+ if(type==='midgame'&&AD.p!=='poki'&&Date.now()-AD.last<(AD.p==='test'?10000:120000))return res(false);
+ AD.busy=1;for(const k in K)K[k]=0;AD.sync();
+ let done=0,tm=0;const end=v=>{if(done)return;done=1;clearTimeout(tm);AD.busy=0;AD.last=Date.now();AD.sync();res(v)};
+ tm=setTimeout(()=>end(false),120000);
+ try{
+  if(AD.p==='crazygames')AD.sdk.ad.requestAd(type,{adStarted(){},adFinished:()=>end(true),adError:()=>end(false)});
+  else if(AD.p==='poki'){const st=()=>{};(type==='rewarded'?AD.sdk.rewardedBreak({size:'medium',onStart:st}):AD.sdk.commercialBreak(st).then(()=>true)).then(v=>end(!!v),()=>end(false))}
+  else if(AD.p==='admob'){AD.fin=end;AD.rw=0;const k=type==='rewarded';(k?AD.sdk.showRewardVideoAd():AD.sdk.showInterstitial()).catch(()=>{admobPrep(k?'rewarded':'interstitial');end(false)})}
+  else if(AD.p==='test')testAd(type,end);
+  else end(false)
+ }catch(e){end(false)}
+});
+function testBadge(){const b=document.createElement('div');b.textContent='TEST ADS ON';b.style.cssText='position:fixed;top:4px;right:4px;z-index:98;background:#d6322e;color:#fff;font:bold 12px sans-serif;padding:3px 8px;border-radius:4px;pointer-events:none';document.body.appendChild(b)}
+const skN=()=>AD.p==='test'?2:10;/* deaths on a level before Skip appears (2 in test mode) */
+function testAd(type,end){const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.88);color:#fff;display:flex;align-items:center;justify-content:center;font:28px/1.4 sans-serif;text-align:center;padding:20px';let n=3;
+ const t=()=>d.textContent='TEST '+type.toUpperCase()+' AD ('+n+')';t();document.body.appendChild(d);
+ const iv=setInterval(()=>{n--;if(n<=0){clearInterval(iv);d.remove();end(true)}else t()},1000)}
+/* Skip level: watch a rewarded ad on a portal; free skip when no ads are running (e.g. your own site) */
+async function skipLevel(){
+ if(!(ld>=skN()&&idx+1<L.length&&!won)||AD.busy||mo||nmo)return;
+ if(!adOn()){load(idx+1);return}
+ const i0=idx,ok=await AD.show('rewarded');
+ if(ok&&idx===i0&&!won&&idx+1<L.length){load(idx+1);msg('Skipped! '+L[idx].h)}
+ else if(!ok)msg('No skip: the ad was closed early or none is available. Try again.')}
+const gc=document.createElement('canvas');gc.width=800;gc.height=450;const gx=gc.getContext('2d');
+function buildGrid(){gx.fillStyle=C.paper;gx.fillRect(0,0,800,450);gx.strokeStyle=C.grid;gx.lineWidth=1;gx.beginPath();for(let x=0;x<=800;x+=40){gx.moveTo(x,0);gx.lineTo(x,450)}for(let y=0;y<=450;y+=40){gx.moveTo(0,y);gx.lineTo(800,y)}gx.stroke()}
+function theme(){const s=getComputedStyle(document.documentElement);['paper','ink','grid','trap','gate'].forEach(k=>C[k]=s.getPropertyValue('--'+k).trim());buildGrid()}
+theme();matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);
+let AC,mt,mi=0;
+function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state!=='running')AC.resume();return AC}
+function tone(f,d,t,v,f2){const a=ac();if(!a||!snd||AD.busy)return;const o=a.createOscillator(),g=a.createGain(),n=a.currentTime;o.type=t;o.frequency.setValueAtTime(f,n);if(f2)o.frequency.exponentialRampToValueAtTime(f2,n+d);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(g);g.connect(a.destination);o.start();o.stop(n+d)}
+function sfx(k){if(k==='p')tone(180+Math.random()*220,.18,'sawtooth',.03,50);else if(k==='j')tone(300,.12,'square',.04,600);else if(k==='s')tone(250,.25,'sine',.1,900);else if(k==='d')tone(400,.35,'sawtooth',.07,60);else if(k==='h')tone(220,.1,'sawtooth',.04,110);else if(k==='w')[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.15,'triangle',.08),i*90))}
+let lastD=-1;
+const DS=[
+ ()=>tone(600,.1,'square',.08,120),
+ ()=>tone(150,.45,'sine',.14,700),
+ ()=>{tone(700,.07,'square',.06);setTimeout(()=>tone(950,.07,'square',.06),80);setTimeout(()=>tone(1250,.12,'square',.06),160)},
+ ()=>tone(1500,.6,'sine',.09,180),
+ ()=>{tone(110,.18,'sawtooth',.1,70);setTimeout(()=>tone(90,.22,'sawtooth',.1,55),140)},
+ ()=>{tone(200,.12,'triangle',.18,70);setTimeout(()=>tone(90,.25,'sine',.15,50),90)},
+ ()=>{tone(330,.12,'square',.06,220);setTimeout(()=>tone(220,.2,'square',.06,150),120)}
+];
+function nearGate(){const g=S&&S.gate;return !!g&&Math.abs(P.x+7-g.x)<110&&Math.abs(P.y+P.h-g.y)<130}
+function dsound(c){
+ if(nearGate()){[392,370,349].forEach((f,i)=>setTimeout(()=>tone(f,.28,'sawtooth',.07),i*300));setTimeout(()=>tone(330,.8,'sawtooth',.07,250),900);return}
+ if(c==='fall'){tone(1100,.9,'sine',.1,120);setTimeout(()=>tone(70,.25,'sine',.2),880);return}
+ if(c==='time'){tone(170,.4,'sawtooth',.09);setTimeout(()=>tone(170,.5,'sawtooth',.09),450);return}
+ let i;do{i=Math.random()*DS.length|0}while(i===lastD);lastD=i;DS[i]()}
+const SC=[261.6,293.7,329.6,392,440,523.3];
+function music(){clearInterval(mt);if(mus&&snd)mt=setInterval(()=>{mi++;tone(SC[Math.random()*SC.length|0],.22,'triangle',.03);if(mi%4==0)tone(SC[(mi/4)%3|0]/2,.5,'sine',.04)},280)}
+function nameHint(){const v=($('ni').value||'').trim(),d=v&&rd(SK+':'+v.toLowerCase());$('nh').textContent=!v?'Type a name to save your progress.':d?('Welcome back! Level '+((+d.i||0)+1)+' · '+((d.cl||[]).length)+' beaten · '+(+d.d||0)+' deaths'):'New player. Fresh start!'}
+function showName(){nmo=1;$('ni').value=pname;nameHint();$('nm').hidden=false;setTimeout(()=>{try{$('ni').focus()}catch(e){}},0)}
+function startGame(){const v=(($('ni').value||'').trim().replace(/\s+/g,' ').slice(0,16))||'Player1';
+ if(started&&v===pname){nmo=0;$('nm').hidden=true;ac();return}
+ if(pname){nmo=0;save()}
+ pname=v;
+ if(!hadName&&!rd(pkey())){const o=rd(SK);if(o)wr(pkey(),o)}
+ hadName=true;started=1;try{localStorage.setItem(NK,pname)}catch(e){}
+ profile();nmo=0;$('nm').hidden=true;ac();
+ load(Math.min(L.length-1,Math.max(0,+sv.i||0)));
+ msg(pick(['Good luck','Break a leg','May the spikes be merciful','Try not to die immediately','Welcome'])+', '+pname+'! '+L[idx].h);music();opts();if(AD.p==='poki')AD.show('midgame')}
+function wrapTxt(t,w){const out=[];let line='';t.split(' ').forEach(wd=>{const x=line?line+' '+wd:wd;if(ctx.measureText(x).width>w&&line){out.push(line);line=wd}else line=x});if(line)out.push(line);return out}
+function bubble(){if(!bub||bub.t<=0||won)return;
+ ctx.save();ctx.globalAlpha=Math.min(1,bub.t/30);ctx.font='bold 22px "Comic Sans MS","Chalkboard SE","Segoe Print",cursive';ctx.textAlign='center';
+ const ls=wrapTxt(bub.x,500),h=ls.length*28+24,y=12,x=110,w=580,tx=Math.max(150,Math.min(650,P.x+7));
+ ctx.fillStyle=C.paper;ctx.strokeStyle=C.ink;ctx.lineWidth=4;ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,18);else ctx.rect(x,y,w,h);ctx.fill();ctx.stroke();
+ ctx.beginPath();ctx.moveTo(tx-14,y+h);ctx.lineTo(tx,y+h+22);ctx.lineTo(tx+14,y+h);ctx.fill();
+ ctx.beginPath();ctx.moveTo(tx-14,y+h);ctx.lineTo(tx,y+h+22);ctx.lineTo(tx+14,y+h);ctx.stroke();
+ ctx.strokeStyle=C.paper;ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(tx-12,y+h);ctx.lineTo(tx+12,y+h);ctx.stroke();
+ ctx.fillStyle=C.ink;ls.forEach((l,i)=>ctx.fillText(l,400,y+34+i*28));ctx.restore()}
+function opts(){$('pl').textContent='⌂ Home';$('pa').textContent=pz?'Resume (P)':'Pause (P)';{const f=$('fs');if(f)f.hidden=!document.fullscreenEnabled}$('snd').textContent='Sound: '+(snd?'on':'off');$('mus').textContent='Music: '+(mus?'on':'off');$('sk').hidden=!(ld>=skN()&&idx+1<L.length&&!won);$('sk').textContent=adOn()?'Watch ad: skip':'Skip level (N)'}
+addEventListener('visibilitychange',()=>{if(document.hidden&&started&&!won){pz=1;opts()}if(AC)document.hidden?AC.suspend():AC.resume()});
+let lm='';const msg=t=>{if(t!==lm){lm=t;$('msg').textContent=t}};
+const floor=(x,w)=>({x,y:G,w,h:50});
+const sp=(x,w=40)=>({x,y:G-16,w,h:16}),pop=(s,x,w)=>s.spikes.push(sp(x,w)),
+ roll=(x,vx)=>({x,y:G-30,w:30,h:30,vx}),drop=(x,y=70)=>({x,y,w:30,h:30,f:1});
+const L=[
+{n:'Easy one',h:'Just walk to the gate. What could go wrong?',mk(){return{
+ solids:[floor(0,500),floor(500,90),floor(590,210)],spikes:[],gate:{x:750,y:G},
+ tick(s,p){if(p.x>470&&!s.fell){s.fell=1;msg('The floor says: “Bye!”')}
+  if(s.fell){const t=s.solids[1];t.vy=(t.vy||0)+.6;t.y+=t.vy}
+  if(p.x>650&&p.on&&!s.pop){s.pop=1;pop(s,700,24);msg('You thought that was the trap? Cute.')}}}}},
+{n:'Shy gate',h:'The gate is right there. Go on.',mk(){return{
+ solids:[floor(0,800),{x:300,y:330,w:80,h:12}],spikes:[sp(200)],gate:{x:720,y:G},
+ tick(s,p){const g=s.gate;if(!s.a&&p.x>g.x-170){s.a=1;g.x=60;msg('The gate says: “Nope. Over here.”')}
+  if(s.a==1&&p.x<190){s.a=2;g.x=740;msg('The gate says: “Just kidding. Back there.”')}}}}},
+{n:'Totally fine',h:'Nothing happens here. Promise.',mk(){return{
+ solids:[floor(0,800)],spikes:[],clouds:[{x:250},{x:520}],gate:{x:750,y:G},
+ tick(s,p){if(p.x>600&&!s.m){s.m=1;msg('See? Nothing. You can relax.')}}}}},
+{n:'Stampede',h:'A pit. That’s the whole problem. Right?',mk(){return{
+ solids:[floor(0,560),floor(640,160)],spikes:[],gate:{x:750,y:G},
+ tick(s,p){if(p.x>150&&!s.r){s.r=1;s.spikes.push(roll(-30,2.6));msg('Something is rolling behind you.')}
+  if(p.x>650&&!s.q){s.q=1;s.spikes.push(roll(800,-3.2));msg('Another one. From the front.')}}}}},
+{n:'Dice roll',h:'Three tiles. Keep moving.',mk(){const k=Math.random()*3|0,q=Math.random()<.5;return{
+ solids:[floor(0,300),{x:340,y:G,w:80,h:50},{x:460,y:G,w:80,h:50},{x:580,y:G,w:80,h:50},floor(700,100)],spikes:[],gate:{x:750,y:G},
+ tick(s,p){const t=s.solids[k+1];if(!t.c&&p.x>t.x+10&&p.x<t.x+t.w){t.c=1;msg('One of those tiles was a liar.')}
+  if(t.c&&++t.c>26){t.vy=(t.vy||0)+.6;t.y+=t.vy}
+  if(q&&p.x>690&&p.on&&!s.pop){s.pop=1;pop(s,715,24)}}}}},
+{n:'Wrong door',h:'A gate. Finally. Looks legit.',mk(){const n=mem.seen||0;return{
+ solids:[floor(0,800),{x:560,y:335,w:65,h:12},{x:635,y:285,w:60,h:12},{x:705,y:255,w:95,h:12}],spikes:[],
+ gate:n>1?{x:752,y:255}:null,fake:n<2?{x:n?500:300,y:G}:null,
+ tick(s,p){if(at(p,s.fake)){mem.seen=n+1;msg(n?'Another fake! Look up and to the right.':'Fake gate! Try again.');reset()}}}}},
+{n:'Left is right',h:'Easy. Just mind the spike.',mk(){return{
+ solids:[floor(0,560),floor(640,160)],spikes:[sp(300),sp(700)],gate:{x:765,y:G},
+ tick(s,p){if(p.x>200&&!s.f1){s.f1=1;s.flip=1;msg('Your controls got swapped. Left is right now.')}
+  if(p.x>450&&!s.f2){s.f2=1;s.flip=0;msg('Back to normal. Probably.')}
+  if(p.x>650&&!s.f3){s.f3=1;s.flip=1;msg('Nope. Swapped again.')}}}}},
+{n:'Nice weather',h:'What a lovely day. Lovely clouds, too.',mk(){return{
+ solids:[floor(0,800)],spikes:[],gate:{x:750,y:G},clouds:[300,450,600].map(x=>({x,fire:Math.random()<.7})),
+ tick(s,p){s.clouds.forEach(c=>{if(!c.d&&p.x>c.x-115){c.d=1;if(c.fire){s.spikes.push(drop(c.x-15));msg('The cloud says: “Sorry.”')}}});
+  if(p.x>640&&!s.sk){s.sk=1;s.spikes.push(drop(p.x+99,90));msg('That one had no cloud.')}}}}},
+{n:'Zoomies',h:'A pit, a spike, a gate. Simple.',mk(){return{
+ solids:[floor(0,380),floor(470,330)],spikes:[sp(650)],gate:{x:750,y:G},
+ tick(s,p){if(p.x>150&&!s.z){s.z=1;s.sp=1.8;msg('You stepped in something. Everything is fast.')}}}}},
+{n:'Honest level',h:'No tricks. Just a gap. I checked.',mk(){return{
+ solids:[floor(0,300),floor(400,400)],spikes:[],gate:{x:750,y:G},
+ tick(s,p){if(p.x>420&&!s.m){s.m=1;msg('Still nothing. You’re allowed to enjoy this.')}}}}},
+{n:'Minefield',h:'Is it safe? It looks safe.',mk(){return{
+ solids:[floor(0,800)],spikes:[],gate:{x:750,y:G},m:[200,330,460,590].map(x=>({x:x+Math.random()*60-30})),
+ tick(s,p){s.m.forEach(m=>{if(!m.d&&p.x>m.x-60){m.d=1;pop(s,m.x,30);msg('Hidden spike!')}})}}}},
+{n:'The real gate',h:'Everything you learned applies. Probably.',mk(){return{
+ solids:[floor(0,800)],spikes:[sp(450)],clouds:[{x:300}],gate:{x:740,y:G},
+ tick(s,p){const g=s.gate;if(!s.a&&p.x>560){s.a=1;g.x=60;msg('The gate says: “Nope. Over here.”')}
+  if(s.a==1&&p.x<415&&!s.c){s.c=1;s.spikes.push(drop(285));msg('The cloud says: “Remember me?”')}
+  if(s.a==1&&p.x<160){s.a=2;g.x=740;s.spikes.push(roll(-30,3));msg('The gate says: “Just kidding.” Also, something is rolling.')}}}}},
+{n:'Cloud decoy',h:'A cloud. You know what that means.',mk(){const k=Math.random()*3|0;return{
+ solids:[floor(0,400),floor(400,90),floor(490,310)],spikes:[],clouds:[{x:380}],gate:{x:750,y:G},
+ tick(s,p){const c=s.clouds[0];if(p.x>200&&!s.c){s.c=1;msg('The cloud leaves. Phew.')}if(s.c)c.x+=5;
+  if(p.x>350&&!s.t){s.t=1;msg(['The floor says: “Bye!”','A wall? Seriously?','Now it rains spikes. From nowhere.'][k]);
+   if(k==1)s.solids.push({x:p.x+70,y:G-70,w:24,h:70});if(k==2)s.spikes.push(drop(p.x+99,90))}
+  if(k==0&&s.t){const t=s.solids[1];t.vy=(t.vy||0)+.6;t.y+=t.vy}
+  if(p.x>650&&p.on&&!s.pp){s.pp=1;pop(s,705,24)}}}}},
+{n:'Sudden wall',h:'Wide open. Nothing in the way.',mk(){return{
+ solids:[floor(0,800)],spikes:[],gate:{x:750,y:G},
+ tick(s,p){if(p.x>300&&!s.w){s.w=1;s.solids.push({x:p.x+65,y:G-70,w:24,h:70});msg('A wall just appeared. Rude.')}
+  if(s.w==1&&p.x>s.solids[1].x+30){s.w=2;pop(s,s.solids[1].x+110,30);msg('And a spike behind it. Of course.')}
+  if(p.x>600&&!s.v){s.v=1;s.solids.push({x:p.x+65,y:G-70,w:24,h:70});msg('Another wall.')}}}}},
+{n:'Leap of faith',h:'A huge gap. You can’t jump that. Or can you?',mk(){return{
+ solids:[floor(0,300),{x:300,y:G,w:260,h:50,i:1},floor(560,240)],spikes:[],gate:{x:750,y:G},
+ tick(s,p){if(s.solids[1].s&&!s.b){s.b=1;msg('The gap was fake. The bridge is real.')}
+  if(p.x>420&&!s.r){s.r=1;s.spikes.push(roll(800,-3.2));msg('Something is rolling across the bridge.')}}}}},
+{n:'Gate roulette',h:'Two gates. One is real. Pick.',mk(){const a=Math.random()<.5;return{
+ solids:[floor(0,800)],spikes:[sp(560)],gate:{x:a?420:750,y:G},fake:{x:a?750:420,y:G},
+ tick(s,p){if(at(p,s.fake)){msg('Wrong one! They reshuffle.');reset()}}}}},
+{n:'Just spikes',h:'Spikes only. They stay where they are.',mk(){return{
+ solids:[floor(0,800)],spikes:[sp(230),sp(420,60),sp(620)],gate:{x:750,y:G},
+ tick(s,p){if(p.x>650&&!s.m){s.m=1;msg('No tricks. I’m as surprised as you are.')}}}}},
+{n:'Earthquake',h:'Keep moving. The floor has opinions.',mk(){return{
+ solids:Array.from({length:10},(_,i)=>floor(i*80,80)),spikes:[],gate:{x:750,y:G},
+ tick(s,p){s.solids.forEach(t=>{if(!t.c&&p.x>t.x+20&&p.x<t.x+t.w)t.c=1;if(t.c&&++t.c>30){t.vy=(t.vy||0)+.6;t.y+=t.vy}});
+  if(p.x>20&&!s.q){s.q=1;msg('The floor is falling behind you. Don’t stop.')}
+  if(p.x>420&&!s.r){s.r=1;s.spikes.push(roll(800,-3));msg('And something is coming. Great.')}}}}},
+{n:'Stalker',h:'It’s just one cloud. It’s fine.',mk(){return{
+ solids:[floor(0,400),floor(400,90),floor(490,310)],spikes:[],clouds:[{x:420}],gate:{x:750,y:G},
+ tick(s,p){const c=s.clouds[0];if(p.x>340&&!s.t){s.t=1;msg('The floor says: “Surprise!”')}
+  if(s.t){const t=s.solids[1];t.vy=(t.vy||0)+.6;t.y+=t.vy}
+  if(p.x>520&&!s.f){s.f=1;msg('The cloud noticed you.')}
+  if(s.f&&!s.d){c.x+=(Math.min(790,p.x+120)-c.x)*.08;
+   if(p.x>590&&Math.abs(c.x-p.x-118)<12){s.d=1;s.spikes.push(drop(c.x-15));msg('Told you. It follows.')}}}}}},
+{n:'Moon walk',h:'A gap that wide? Hope you brought a jetpack.',mk(){return{
+ solids:[floor(0,300),floor(520,280)],spikes:[],gate:{x:750,y:G},
+ tick(s,p){if(p.x>140&&!s.g){s.g=1;s.grav=.25;msg('Gravity just left the building.')}
+  if(s.g==1&&p.x>540&&p.on){s.g=2;s.grav=1;msg('Gravity is back. It missed you.');s.spikes.push(drop(p.x+99,90))}
+  if(s.g==2&&p.x>650&&!s.q){s.q=1;pop(s,700,24)}}}}},
+{n:'Double trouble',h:'That gap is too wide. Obviously.',mk(){return{
+ solids:[floor(0,260),floor(440,360)],spikes:[],gate:{x:750,y:G},
+ tick(s,p){if(p.x>100&&!s.d){s.d=1;msg('A gift! You can jump twice. Once.')}
+  if(s.d==1){if(p.on&&p.x<255)s.dj=1;if(p.x>460&&p.on){s.d=2;s.dj=0;msg('Double jump expired. It was a rental.')}}
+  if(s.d==2&&p.x>580&&!s.q){s.q=1;pop(s,660,40)}}}}},
+{n:'Lights out',h:'Was that a power cut? Probably fine.',mk(){const a=[0,1,2].map(i=>200+i*150+Math.random()*60);return{
+ solids:[floor(0,800)],spikes:a.map(x=>sp(x,30)),dark:1,gate:{x:750,y:G},
+ tick(s,p){if(!s.m&&p.x>120){s.m=1;msg('The lights went out. The spikes did not.')}
+  if(p.x>600&&!s.q){s.q=1;pop(s,p.x+80,30);msg('One more. In the dark.')}}}}},
+{n:'Springy',h:'A spring! Bouncy things are always safe.',mk(){return{
+ solids:[floor(0,800),{x:120,y:G-14,w:50,h:14,b:1},{x:300,y:G-180,w:24,h:180}],spikes:[],gate:{x:750,y:G},
+ tick(s,p){if(p.y<240&&!s.d){s.d=1;s.spikes.push(drop(p.x+80,60));msg('Boing! Also: look out below.')}
+  if(p.x>600&&!s.q){s.q=1;pop(s,690,24)}}}}},
+{n:'Patience',h:'A huge wall. Maybe just wait a moment.',mk(){return{
+ solids:[floor(0,800),{x:500,y:G-300,w:30,h:300}],spikes:[],gate:{x:750,y:G},
+ tick(s,p){const w=s.solids[1];
+  if(!s.o){if(p.x>300&&p.x<490&&p.on&&p.vx==0)s.t=(s.t||0)+1;else s.t=0;
+   if(s.t==90)msg('Still waiting...');
+   if(s.t>180){s.o=1;msg('The wall got bored of you.')}}
+  else if(w.y<G+1)w.y+=3;
+  if(s.o&&p.x>560&&!s.q){s.q=1;pop(s,650,24);msg('Patience has a price.')}}}}},
+{n:'Runaway',h:'The gate is awfully close. Suspicious.',mk(){return{
+ solids:[floor(0,800)],spikes:[sp(420,30)],gate:{x:330,y:G},
+ tick(s,p){const g=s.gate;if(!s.a&&p.x>g.x-120){s.a=1;msg('The gate says: “Catch me.”')}
+  if(s.a)g.x=Math.min(760,g.x+3);
+  if(p.x>520&&!s.d){s.d=1;s.spikes.push(drop(p.x+99,90))}
+  if(p.x>600&&!s.q){s.q=1;pop(s,p.x+90,30)}}}}},
+{n:'Trust fall',h:'The pit has stairs. They’re just shy.',mk(){return{
+ solids:[floor(0,200),{x:240,y:340,w:70,h:12,i:1},{x:350,y:290,w:70,h:12,i:1},{x:460,y:240,w:70,h:12,i:1},{x:570,y:240,w:70,h:12,i:1},{x:680,y:240,w:120,h:60}],spikes:[],gate:{x:760,y:240},
+ tick(s,p){if(!s.m&&p.x>120){s.m=1;msg('The stairs are real. They’re just shy.')}}}}},
+{n:'Chaos',h:'I don’t know what happens here either.',mk(){const f=[0,1,2,3].map(()=>Math.random()*5|0);return{
+ solids:[floor(0,800)],spikes:[],gate:{x:750,y:G},
+ tick(s,p){f.forEach((e,i)=>{if(!s['z'+i]&&p.x>140+i*150){s['z'+i]=1;s.flip=0;
+  if(e==0){s.solids.push({x:p.x+70,y:G-60,w:24,h:60});msg('A wall.')}
+  if(e==1){pop(s,p.x+90,30);msg('A spike.')}
+  if(e==2){s.spikes.push(drop(p.x+99,90));msg('Something fell.')}
+  if(e==3){s.spikes.push(roll(800,-3));msg('Something rolls.')}
+  if(e==4){s.flip=1;msg('Controls swapped.')}}})}}}},
+{n:'Ice, ice, baby',h:'The floor is… slippery. Plan ahead.',mk(){return{ice:1,
+ solids:[floor(0,480),floor(560,240)],spikes:[sp(250,30),sp(640,24)],gate:{x:765,y:G},
+ tick(s,p){if(p.x>60&&!s.m){s.m=1;msg('Brakes are a myth.')}
+  if(p.x>560&&p.on&&!s.q){s.q=1;msg('Landed? Now try stopping.')}}}}},
+{n:'Treadmill',h:'Just a normal floor. Mostly.',mk(){return{
+ solids:[floor(0,400),floor(480,320)],spikes:[],gate:{x:750,y:G},
+ tick(s,p){if(p.x>60&&!s.a){s.a=1;s.cv=-2.2;msg('The floor is a treadmill. Run!')}
+  if(p.x>600&&!s.b){s.b=1;s.cv=3.5;pop(s,700,30);msg('Now it helps. A bit too much.')}
+  if(s.b&&p.x>720)s.cv=0}}}},
+{n:'Mind your head',h:'Low ceiling. Don’t jump. Seriously.',mk(){const cs=(x,w)=>({x,y:G-54,w,h:16,c:1});return{
+ solids:[floor(0,800)],spikes:[cs(150,110),sp(330,30),cs(470,130)],gate:{x:750,y:G},
+ tick(s,p){if(p.x>100&&!s.m){s.m=1;msg('Mind your head.')}
+  if(p.x>620&&!s.q){s.q=1;s.spikes.push(drop(p.x+99,90));msg('Oh. That one falls.')}}}}},
+{n:'Ferry',h:'All aboard. Mind the gap. Literally.',mk(){return{
+ solids:[floor(0,150),floor(650,150),{x:160,y:G-15,w:90,h:12,mv:1.5,lo:150,hi:560}],spikes:[],gate:{x:750,y:G},
+ tick(s,p){const f=s.solids[2];if(p.ride===f&&!s.b){s.b=1;msg('Smooth sailing.')}
+  if(p.ride===f&&p.x>330&&!s.d){s.d=1;s.spikes.push(drop(p.x+40,60));msg('Turbulence ahead.')}
+  if(p.x>680&&!s.q){s.q=1;pop(s,730,24)}}}}},
+{n:'Bounce house',h:'Springs! Everybody loves springs.',mk(){return{
+ solids:[floor(0,200),{x:120,y:G-14,w:60,h:14,b:1},floor(330,130),{x:400,y:G-14,w:60,h:14,b:1},floor(540,260)],
+ spikes:[{x:480,y:90,w:110,h:16,c:1}],gate:{x:750,y:G},
+ tick(s,p){if(p.ride&&p.ride.b&&p.x>390&&!s.m){s.m=1;msg('Not every spring is your friend.')}}}}},
+{n:'Swiss cheese',h:'Solid ground. Mostly solid.',mk(){const ids=[4,7,10,13,16].map(i=>i+(Math.random()*3|0)-1);return{
+ solids:Array.from({length:20},(_,i)=>floor(i*40,40)),spikes:[],gate:{x:770,y:G},
+ tick(s,p){ids.forEach(i=>{const t=s.solids[i];if(!t.c&&p.x>t.x-110){t.c=1;if(!s.m){s.m=1;msg('The floor has holes. Rude.')}}
+  if(t.c){t.vy=(t.vy||0)+1.2;t.y+=t.vy}})}}}},
+{n:'Blink',h:'The spikes are shy. They keep hiding.',mk(){return{
+ solids:[floor(0,800)],spikes:[200,330,460,590].map((x,i)=>{const k=sp(x,50);k.ph=(i*35+Math.random()*30)|0;return k}),gate:{x:750,y:G},
+ tick(s,p){s.n=(s.n||0)+1;s.spikes.forEach(k=>{k.off=((s.n+k.ph)%110)<55});
+  if(p.x>120&&!s.m){s.m=1;msg('Now you see them. Now you don’t.')}}}}},
+{n:'Yo-yo',h:'The gate is right there. Moving. Quickly.',mk(){const v=2.2+Math.random();return{
+ solids:[floor(0,800)],spikes:[sp(300,30)],gate:{x:500,y:G,d:1},
+ tick(s,p){const g=s.gate;g.x+=g.d*v;if(g.x>760)g.d=-1;if(g.x<420)g.d=1;
+  if(!s.m&&p.x>360){s.m=1;msg('Timing is everything.')}
+  if(!s.q&&p.x>560){s.q=1;pop(s,p.x+90,30)}}}}},
+{n:'Gate? What gate?',h:'Where did it go? Just walk right.',mk(){const gx=560+(Math.random()*180|0);return{hg:1,
+ solids:[floor(0,800)],spikes:[sp(220,30),sp(380,30)],gate:{x:gx,y:G},
+ tick(s,p){if(p.x>200&&!s.m){s.m=1;msg('The gate is shy today. Keep going.')}
+  if(p.x>470&&!s.q){s.q=1;pop(s,p.x+100,30);msg('The gate is probably ahead. So is this spike.')}}}}},
+{n:'Elevator',h:'Going up? There’s a lift. What could go wrong?',mk(){return{
+ solids:[floor(0,300),{x:340,y:385,w:80,h:12,my:-1.4,ly:150,hy:385},{x:480,y:150,w:320,h:300}],spikes:[],gate:{x:750,y:150},
+ tick(s,p){const e=s.solids[1];if(p.ride===e&&!s.b){s.b=1;msg('Going up!')}
+  if(p.y<200&&p.x>470&&!s.q){s.q=1;s.spikes.push({x:p.x+90,y:134,w:30,h:16});msg('The top floor has spikes. Of course.')}}}}},
+{n:'Meteor shower',h:'Clear skies. Mostly. Please keep moving.',mk(){return{
+ solids:[floor(0,800)],spikes:[],gate:{x:750,y:G},
+ tick(s,p){s.n=(s.n||0)+1;if(!s.m&&p.x>100){s.m=1;msg('Forecast: spikes. Chance of spikes: 100%.')}
+  if(p.x>100&&p.x<640&&s.n%60==0)s.spikes.push(drop(p.x+90+Math.random()*100))}}}},
+{n:'Greatest hits',h:'A best-of compilation. Nothing new. Allegedly.',mk(){return{
+ solids:[floor(0,800)],spikes:[],gate:{x:750,y:G},
+ tick(s,p){if(p.x>150&&!s.a){s.a=1;s.flip=1;msg('Controls swapped. Classic.')}
+  if(p.x>260&&!s.b){s.b=1;s.spikes.push(roll(-30,2.6));msg('Something is rolling behind you.')}
+  if(p.x>400&&!s.c){s.c=1;s.flip=0;s.solids.push({x:p.x+70,y:G-60,w:24,h:60});msg('Normal again. Here’s a wall.')}
+  if(p.x>540&&!s.d){s.d=1;pop(s,p.x+90,30);msg('Spike. You saw it coming.')}
+  if(p.x>650&&!s.e){s.e=1;s.spikes.push(drop(p.x+99,90));msg('And a falling one. Encore!')}}}}},
+{n:'Magnet',h:'A lone spike. The floor has other plans.',mk(){return{
+ solids:[floor(0,800)],spikes:[sp(400,50)],gate:{x:750,y:G},
+ tick(s,p){s.cv=p.x>140&&p.x<640?(p.x<425?1.9:-1.9):0;
+  if(p.x>140&&!s.m){s.m=1;msg('The spike is magnetic. Rude.')}}}}},
+{n:'Teleporter',h:'A glowing pad. Free transport, surely.',mk(){return{
+ solids:[floor(0,280),floor(520,280)],spikes:[sp(610,30)],gate:{x:760,y:G},
+ pads:[{x:230,to:540,m:'Whoosh!'},{x:680,to:60,m:'That pad was a liar.'}],
+ tick(s,p){if(s.cd)s.cd--;else s.pads.forEach(d=>{if(p.on&&Math.abs(p.x+7-d.x)<14){p.x=d.to;s.cd=40;msg(d.m)}})}}}},
+{n:'Pogo',h:'You are a pogo stick now. Commit.',mk(){return{pogo:1,
+ solids:[floor(0,800)],spikes:[sp(210,60),sp(390,70),sp(570,60)].map(k=>(k.x+=Math.random()*30-15,k)),gate:{x:765,y:G},
+ tick(s,p){if(p.x>690&&s.pogo){s.pogo=0;msg('Pogo stick retired. Thanks for your service.')}}}}},
+{n:'Gale',h:'A bit breezy today.',mk(){return{wind:-1.1,
+ solids:[floor(0,300),floor(380,420)],spikes:[],gate:{x:750,y:G},
+ tick(s,p){if(p.x>230&&!s.a){s.a=1;msg('The wind is against you.')}
+  if(p.x>400&&!s.b){s.b=1;s.wind=1.6;pop(s,690,24);msg('Now it pushes you. Hard.')}
+  if(s.b&&p.x>720)s.wind=0}}}},
+{n:'Stepping stones',h:'Stones. Wobbly ones. Keep hopping.',mk(){const st=[150,270,390,510,630].map((x,i)=>({x,y:[360,330,360,330,360][i],w:70,h:12,cr:32}));return{
+ solids:[floor(0,120),...st,floor(740,60)],spikes:[],gate:{x:770,y:G},
+ tick(s,p){s.solids.forEach(t=>{if(t.cr){if(p.ride===t&&!t.t)t.t=1;if(t.t&&++t.t>t.cr){t.vy=(t.vy||0)+.9;t.y+=t.vy}}});
+  if(p.ride&&p.ride.cr&&!s.m){s.m=1;msg('The stones are crumbling. Don’t stop!')}}}}},
+{n:'Backwards day',h:'Everything is mirrored. Go left.',mk(){return{sx:740,
+ solids:[floor(0,800)],spikes:[sp(580,30),sp(380,60)],gate:{x:40,y:G},
+ tick(s,p){if(p.x<650&&!s.r){s.r=1;s.spikes.push(roll(-30,3));msg('Something rolls at you. From the gate side.')}
+  if(p.x<300&&!s.q){s.q=1;pop(s,p.x-90,30);msg('Hidden spike. Left side this time.')}}}}},
+{n:'Echo',h:'Nothing here. Just you and your shadow.',mk(){const h=[];return{
+ solids:[floor(0,800),{x:420,y:G-60,w:24,h:60}],spikes:[],gate:{x:750,y:G},
+ tick(s,p){h.push({x:p.x,y:p.y});
+  if(p.x>150&&!s.g){s.g=1;s.gh={x:-99,y:-99,w:14,h:30,g:1};s.spikes.push(s.gh);msg('Your shadow wants a word.')}
+  if(s.gh&&h.length>110){const q=h[h.length-110];s.gh.x=q.x;s.gh.y=q.y}
+  if(p.x>600&&!s.a){s.a=1;s.gate.x=60;msg('The gate says: “Nope. Over here.”')}}}}},
+{n:'Giant',h:'Wait. What is that big thing behind you?',mk(){return{
+ solids:[floor(0,280),floor(340,300),{x:520,y:G-45,w:20,h:45},floor(700,100)],spikes:[],gate:{x:765,y:G},
+ tick(s,p){if(p.x>100&&!s.g){s.g=1;s.spikes.push({x:-80,y:G-60,w:60,h:60,vx:3.1});msg('A giant spike is chasing you. Run!')}}}}},
+{n:'Rising tide',h:'Is the floor… getting closer?',mk(){return{
+ solids:[floor(0,800),{x:110,y:340,w:80,h:12},{x:240,y:280,w:80,h:12},{x:370,y:220,w:80,h:12},{x:500,y:160,w:80,h:12},{x:630,y:100,w:170,h:350}],
+ spikes:[{x:0,y:450,w:800,h:16}],gate:{x:750,y:100},
+ tick(s,p){const k=s.spikes[0];if(!s.go&&p.x>60){s.go=1;msg('The spikes are rising. Climb!')}
+  if(s.go)k.y-=.35;
+  if(p.x>650&&p.y<100&&!s.q){s.q=1;s.spikes.push({x:p.x+80,y:84,w:30,h:16})}}}}},
+{n:'Gate boss',h:'Three gates. Only the last is real. Probably.',mk(){return{
+ solids:[floor(0,800)],spikes:[],fake:{x:740,y:G},gate:null,st:0,
+ tick(s,p){if(s.fake&&at(p,s.fake)){s.st++;
+  if(s.st==1){s.fake.x=60;s.spikes.push(roll(800,-3));msg('Gate 1 was a decoy. It teleported. Also: rolling.')}
+  else if(s.st==2){s.fake.x=400;s.spikes.push(drop(p.x+99,90));msg('Gate 2 was a decoy too. It’s raining spikes.')}
+  else{s.fake=null;s.gate={x:750,y:G};pop(s,680,24);msg('Last decoy. The real one is over there. Probably.')}}}}}},
+{n:'Super jump',h:'A wall. A big one. Try the spring in your legs.',mk(){return{
+ solids:[floor(0,800),{x:450,y:G-170,w:24,h:170}],spikes:[],gate:{x:750,y:G},
+ tick(s,p){if(p.x>150&&!s.a){s.a=1;s.jv=-15;msg('Jump power: tripled. Use it wisely.')}
+  if(p.x>520&&!s.b){s.b=1;s.jv=-10;s.spikes.push(drop(p.x+99,90));msg('Power gone. Also: spikes.')}}}}},
+{n:'Auto-runner',h:'Your legs have their own plans. Jump only.',mk(){return{auto:1,
+ solids:[floor(0,800)],spikes:[sp(180,30),sp(330,50),sp(480,30),sp(640,60)].map(k=>(k.x+=Math.random()*20-10,k)),gate:{x:770,y:G},
+ tick(s,p){if(p.x>60&&!s.m){s.m=1;msg('Left and right are decorative.')}}}}},
+{n:'Pacifist',h:'Jumping is banned. Walk.',mk(){return{nj:1,
+ solids:[floor(0,150),floor(650,150),{x:150,y:G,w:90,h:50,mv:1.4,lo:150,hi:560}],spikes:[],gate:{x:750,y:G},
+ tick(s,p){const f=s.solids[2];if(p.ride===f&&!s.b){s.b=1;msg('Smooth sailing.')}
+  if(!s.r&&f.x>380){s.r=1;s.w=90;s.m0=f.mv;f.mv=0;msg('The ferry is on a break.')}
+  if(s.w>0&&--s.w==0)f.mv=s.m0}}}},
+{n:'Tower',h:'Climb. You can jump up through the platforms.',mk(){const o=(x,y,w)=>({x,y,w,h:12,o:1});return{
+ solids:[floor(0,800),o(480,340,160),o(280,280,160),o(480,220,160),o(280,160,160),o(480,100,300)],spikes:[],gate:{x:740,y:100},
+ tick(s,p){if(p.y<120&&!s.a){s.a=1;s.spikes.push(drop(p.x+70,40));msg('The tower has a roof. With spikes.')}}}}},
+{n:'Conveyor maze',h:'The floor has moving opinions.',mk(){return{
+ solids:[{x:0,y:G,w:200,h:50},{x:200,y:G,w:160,h:50,cv:-2.4},{x:360,y:G,w:80,h:50},{x:440,y:G,w:200,h:50,cv:3},floor(640,160)],
+ spikes:[sp(300,24),sp(580,30)],gate:{x:765,y:G},
+ tick(s,p){if(p.x>200&&!s.m){s.m=1;msg('Treadmill, round two. Then a fast one.')}}}}},
+{n:'Buttons',h:'A tall wall and two buttons. Only one helps.',mk(){const real=Math.random()*2|0;return{
+ solids:[floor(0,800),{x:520,y:G-300,w:30,h:300}],spikes:[],pads:[{x:150},{x:290}],gate:{x:750,y:G},
+ tick(s,p){const w=s.solids[1];s.pads.forEach((d,i)=>{if(!d.u&&p.on&&Math.abs(p.x+7-d.x)<16){d.u=1;
+   if(i==real){s.o=1;msg('Click. The wall is sinking.')}else{s.spikes.push(drop(p.x+70,60));msg('Click. Wrong button. Spike!')}}});
+  if(s.o&&w.y<G+1)w.y+=4}}}},
+{n:'Key hunt',h:'The gate is locked. The key is up there somewhere.',mk(){return{
+ solids:[floor(0,800),{x:330,y:320,w:90,h:12},{x:480,y:250,w:90,h:12}],spikes:[],gate:null,lock:{x:750,y:G},keys:[{x:525,y:225}],
+ tick(s,p){if(s.keys[0].g&&!s.t){s.t=1;s.spikes.push(roll(-30,3));msg('Got the key. Something noticed.')}}}}},
+{n:'Countdown',h:'You have 6 seconds. The gate is far away.',mk(){return{
+ solids:[floor(0,260),floor(330,200),floor(600,200)],spikes:[sp(420,30),sp(690,30)],gate:{x:775,y:G},
+ tick(s,p){s.t=(s.t||0)+1;const l=6-Math.floor(s.t/60);if(l!=s.l){s.l=l;if(l>0)msg('Time left: '+l)}if(l<=0)die('time')}}}},
+{n:'Crusher hall',h:'Ceiling spikes with a schedule.',mk(){const c=(x,y,v)=>({x,y,w:40,h:60,c:1,vy:v,a:20,b:340});return{
+ solids:[floor(0,800)],spikes:[c(200,100,2.4),c(360,260,-2.4),c(520,20,2.8),c(660,200,-2.8)],gate:{x:770,y:G},
+ tick(s,p){if(p.x>120&&!s.m){s.m=1;msg('Time it. Or die trying.')}}}}},
+{n:'Lasers',h:'Red beams. They blink. Mostly on a schedule.',mk(){return{
+ solids:[floor(0,800)],spikes:[200,340,480,620].map((x,i)=>({x,y:0,w:16,h:G,l:1,ph:(i*45+Math.random()*30)|0})),gate:{x:760,y:G},
+ tick(s,p){s.n=(s.n||0)+1;s.spikes.forEach(k=>{k.off=((s.n+k.ph)%120)<70});
+  if(p.x>120&&!s.m){s.m=1;msg('Walk through when they’re off.')}}}}},
+{n:'Patrol',h:'Two little spikes taking a walk.',mk(){const w=(x,lo,hi,v)=>({x,y:G-26,w:26,h:26,vx:v,lo,hi});return{
+ solids:[floor(0,800)],spikes:[w(250,180,400,2.6),w(520,440,680,-3)],gate:{x:765,y:G},
+ tick(s,p){if(p.x>100&&!s.m){s.m=1;msg('They patrol. Eventually.')}}}}},
+{n:'Dash',h:'Shift gives you a dash. One per jump.',mk(){return{dash:0,
+ solids:[floor(0,260),floor(440,360)],spikes:[],gate:{x:750,y:G},
+ tick(s,p){if(!s.m&&p.x>60){s.m=1;msg('New move: press Shift mid-air to dash!')}
+  if(p.on&&p.x<255)s.dash=1;
+  if(p.x>460&&p.on&&!s.q){s.q=1;s.dash=0;pop(s,650,40);msg('Dash charger removed. Spike added.')}}}}},
+{n:'Turret',h:'A cannon on the right. It has a schedule.',mk(){return{
+ solids:[floor(0,800)],spikes:[],gate:{x:750,y:G},
+ tick(s,p){s.n=(s.n||0)+1;if(s.n%75==0&&p.x>80&&p.x<700)s.spikes.push({x:800,y:Math.random()<.5?G-62:G-18,w:18,h:14,vx:-4.2});
+  if(p.x>80&&!s.m){s.m=1;msg('Low bullets: jump. High bullets: stay low.')}}}}},
+{n:'Heavy boots',h:'Ordinary level. Ordinary boots.',mk(){return{
+ solids:[floor(0,330),floor(370,150),floor(560,240)],spikes:[sp(420,24),sp(660,24)],gate:{x:760,y:G},
+ tick(s,p){if(p.x>60&&!s.m){s.m=1;s.grav=2.2;msg('Your boots are filled with concrete.')}}}}},
+{n:'Quicksand',h:'The middle looks sandy. Hurry.',mk(){return{
+ solids:[floor(0,800)],spikes:[],gate:{x:765,y:G},
+ tick(s,p){s.sp=p.x>250&&p.x<520?.4:(p.x>=520?1.5:1);
+  if(p.x>250&&!s.a){s.a=1;s.spikes.push(roll(-30,3));msg('Sand! Slow! Also… company.')}
+  if(p.x>540&&!s.b){s.b=1;msg('Solid ground. Zoom.')}
+  if(p.x>600&&!s.c){s.c=1;pop(s,p.x+110,30)}}}}},
+{n:'Checkpoint',h:'Finally. A level that remembers you.',mk(){const cp=mem.cp||0;return{flag:420,a:cp?1:0,b:cp?1:0,
+ solids:[floor(0,800)],spikes:[],gate:{x:765,y:G},
+ tick(s,p){if(!s.a&&p.x>150){s.a=1;pop(s,p.x+90,30);msg('Spike one.')}
+  if(!s.b&&p.x>300){s.b=1;s.solids.push({x:p.x+70,y:G-60,w:24,h:60});msg('Wall.')}
+  if(!mem.cp&&p.x>420){mem.cp=420;msg('Checkpoint! You respawn here now.')}
+  if(!s.c&&p.x>500){s.c=1;s.spikes.push(roll(800,-3));msg('Rolling. From the front.')}
+  if(!s.d&&p.x>620){s.d=1;s.spikes.push(drop(p.x+99,90));msg('Falling. From above.')}
+  if(!s.e&&p.x>690){s.e=1;s.flip=1;msg('Controls swapped for the finish.')}}}}},
+{n:'Mirror world',h:'Everything is backwards. Including you.',mk(){return{mx:1,
+ solids:[floor(0,300),floor(380,420)],spikes:[sp(520,30),sp(640,30)],gate:{x:760,y:G},
+ tick(s,p){if(p.x>100&&!s.m){s.m=1;msg('The room is mirrored. Your keys are not.')}
+  if(p.x>450&&!s.q){s.q=1;s.spikes.push(roll(800,-3))}}}}},
+{n:'Upside down',h:'Gravity is fine. The picture is not.',mk(){return{my:1,
+ solids:[floor(0,800)],spikes:[sp(250,30),sp(400,30)],gate:{x:750,y:G},
+ tick(s,p){if(p.x>440&&!s.a){s.a=1;s.spikes.push(drop(p.x+99,90));msg('Rain falls up. Or down. Hard to tell.')}
+  if(p.x>620&&!s.q){s.q=1;pop(s,700,24)}}}}},
+{n:'Coin run',h:'Collect all 3 coins. Then the gate shows up.',mk(){return{
+ solids:[floor(0,800),{x:220,y:310,w:90,h:12},{x:440,y:250,w:90,h:12}],spikes:[sp(340,30)],gate:null,lock:{x:760,y:G},
+ keys:[{x:265,y:285},{x:485,y:225},{x:660,y:G-20}],
+ tick(s,p){if(s.keys[2].g&&!s.c){s.c=1;s.spikes.push(roll(-30,3.2));msg('Last coin. Something is rolling.')}}}}},
+{n:'Boss rush',h:'Everything at once. The bosses are tired too.',mk(){const ph=(Math.random()*100)|0;return{
+ solids:[floor(0,800)],spikes:[{x:400,y:340,w:40,h:60,c:1,vy:-2.6,a:20,b:340},{x:540,y:0,w:16,h:G,l:1,ph}],gate:{x:770,y:G},
+ tick(s,p){s.n=(s.n||0)+1;s.spikes[1].off=((s.n+ph)%100)<55;
+  if(s.n%80==0&&p.x>60&&p.x<340)s.spikes.push({x:800,y:Math.random()<.5?G-62:G-18,w:18,h:14,vx:-4.2});
+  if(p.x>600&&!s.r){s.r=1;s.spikes.push(roll(-30,3));msg('Final boss: a rolling thing.')}
+  if(p.x>60&&!s.m){s.m=1;msg('Bullets. Then a crusher. Then a laser.')}}}}},
+{n:'Ceiling walker',h:'Gravity is… up. Walk on the ceiling.',mk(){const ce=(x,w)=>({x,y:-50,w,h:50});return{gf:1,
+ solids:[ce(0,300),ce(360,180),ce(600,200)],spikes:[{x:200,y:0,w:30,h:16,c:1},{x:660,y:0,w:30,h:16,c:1}],gate:{x:760,y:30,up:1},
+ tick(s,p){if(p.x>100&&!s.m){s.m=1;msg('Up is the new down.')}
+  if(p.x>400&&!s.q){s.q=1;s.spikes.push({x:p.x+90,y:0,w:30,h:16,c:1});msg('Hidden spike. On the ceiling.')}}}}},
+{n:'Gravity pads',h:'Green pads flip gravity. Use them.',mk(){return{
+ solids:[floor(0,800),{x:0,y:-50,w:800,h:50}],spikes:[sp(300,140),{x:520,y:0,w:140,h:16,c:1}],gate:{x:765,y:G},
+ pads:[{x:150},{x:460,y:0}],
+ tick(s,p){flipPads(s,p);if(p.x>100&&!s.m){s.m=1;msg('Floor spikes ahead. Ceiling spikes after that.')}}}}},
+{n:'Gravity runner',h:'Auto-run. Jump flips gravity. Floor or ceiling?',mk(){return{gk:1,auto:1,
+ solids:[floor(0,800),{x:0,y:-50,w:800,h:50}],spikes:[sp(180,40),{x:310,y:0,w:50,h:16,c:1},sp(500,40),{x:640,y:0,w:40,h:16,c:1}],gate:{x:775,y:G},
+ tick(s,p){if(p.x>60&&!s.m){s.m=1;msg('Space flips gravity. You can’t stop running.')}}}}},
+{n:'Crate',h:'A tall wall. A heavy box. You do the math.',mk(){return{
+ solids:[floor(0,800),{x:140,y:G-50,w:50,h:50,pu:1},{x:480,y:G-130,w:30,h:130}],spikes:[],gate:{x:750,y:G},
+ tick(s,p){if(p.x>100&&!s.m){s.m=1;msg('Pushing is allowed. Pulling is not.')}
+  if(p.x>520&&!s.q){s.q=1;pop(s,640,24)}}}}},
+{n:'Twin',h:'You have a mirror twin. It hates spikes too.',mk(){return{tw:1,
+ solids:[floor(0,800)],spikes:[sp(200,30),sp(480,30),sp(620,30)],gate:{x:765,y:G},
+ tick(s,p){const t={x:800-p.x-14,y:p.y,w:14,h:30};
+  if(!dead&&s.spikes.some(k=>hit(t,{x:k.x+4,y:k.y+4,w:k.w-8,h:k.h-4}))){die();msg('Your twin got stabbed. That counts.')}
+  if(p.x>60&&!s.m){s.m=1;msg('Watch both of you.')}}}}},
+{n:'Gusty gaps',h:'Small platforms. A very windy day.',mk(){return{
+ solids:[floor(0,120),floor(190,90),floor(350,90),floor(510,90),floor(670,130)],spikes:[],gate:{x:770,y:G},
+ tick(s,p){s.n=(s.n||0)+1;s.wind=Math.sin(s.n/38)*2.1;if(!s.m&&p.x>60){s.m=1;msg('Jump with the wind. Not against it.')}}}}},
+{n:'Conga line',h:'Your shadows are in a line behind you.',mk(){const h=[];return{
+ solids:[floor(0,800),{x:380,y:G-50,w:24,h:50}],spikes:[],gate:{x:750,y:G},
+ tick(s,p){h.push({x:p.x,y:p.y});
+  if(p.x>120&&!s.g){s.g=1;s.gs=[0,1,2,3].map(()=>({x:-99,y:-99,w:14,h:30,g:1}));s.gs.forEach(k=>s.spikes.push(k));msg('Conga line! Keep moving.')}
+  if(s.gs)s.gs.forEach((k,i)=>{const d=70+i*60;if(h.length>d){const q=h[h.length-d];k.x=q.x;k.y=q.y}});
+  if(p.x>560&&!s.q){s.q=1;pop(s,p.x+90,30)}}}}},
+{n:'Deep water',h:'Hold jump to swim up. Mind the spikes, top and bottom.',mk(){return{wz:[200,620],
+ solids:[floor(0,800)],spikes:[sp(220,380),{x:220,y:G-140,w:380,h:16,c:1}],gate:{x:750,y:G},
+ tick(s,p){const w=p.x>200&&p.x<620;s.sw=w?1:0;s.grav=w?.35:1;s.sp=w?.65:1;
+  if(w&&!s.m){s.m=1;msg('Underwater. Hold jump to float.')}
+  if(p.x>640&&!s.q){s.q=1;pop(s,700,24);msg('Dry land. And a spike.')}}}}},
+{n:'Whack-a-gate',h:'The gate is playing hide and seek.',mk(){const xs=[200,400,600,750];return{
+ solids:[floor(0,800)],spikes:[],gate:{x:750,y:G},
+ tick(s,p){s.n=(s.n||0)+1;const g=s.gate;
+  if(s.n%100==0){const c=xs.filter(x=>Math.abs(x-g.x)>60);g.x=c[Math.random()*c.length|0]}
+  if(s.n%160==0&&s.n<640)pop(s,Math.min(760,p.x+90),30);
+  if(s.n==2)msg('The gate hops every couple of seconds.')}}}},
+{n:'Acrobat',h:'Dash, double jump… one of each per platform.',mk(){return{dash:0,
+ solids:[floor(0,200),floor(400,70),floor(670,130)],spikes:[],gate:{x:765,y:G},
+ tick(s,p){if(!s.m&&p.x>60){s.m=1;msg('Double jump AND dash! Shift in mid-air.')}
+  if(p.on&&(p.x<195||(p.x>405&&p.x<465))){s.dj=1;s.dash=1}
+  if(p.x>690&&p.on&&!s.q){s.q=1;pop(s,730,24)}}}}},
+{n:'Haunted house',h:'It’s dark, spooky and the spikes blink.',mk(){const h=[];return{dark:1,
+ solids:[floor(0,800)],spikes:[sp(250,40),sp(420,40),sp(580,40)].map((k,i)=>{k.ph=i*40;return k}),gate:{x:760,y:G},
+ tick(s,p){s.n=(s.n||0)+1;h.push(p.x);s.spikes.forEach(k=>{if(k.ph!==undefined)k.off=((s.n+k.ph)%100)<50});
+  if(p.x>140&&!s.g){s.g=1;s.gh={x:-99,y:-99,w:14,h:30,g:1};s.spikes.push(s.gh);msg('Boo.')}
+  if(s.gh&&h.length>140){s.gh.x=h[h.length-140];s.gh.y=G-30}}}}},
+{n:'Trap room',h:'A cozy room. With a key. And no exit.',mk(){return{
+ solids:[floor(0,800)],spikes:[],gate:null,lock:{x:750,y:G},keys:[{x:420,y:G-20}],
+ tick(s,p){if(s.keys[0].g&&!s.t){s.t=1;const R={x:p.x+130,y:G-300,w:24,h:300};s.rw=R;
+   s.solids.push({x:p.x-130,y:G-300,w:24,h:300},R);
+   s.spikes.push({x:p.x-60,y:20,w:120,h:60,c:1,vy:1.6,a:20,b:340});msg('The key was bait. Walls! A crusher!')}
+  if(s.rw){s.u=(s.u||0)+1;if(s.u>150&&s.rw.y<G+1){s.rw.y+=4;if(s.u==151)msg('The right wall got bored.')}}}}}},
+{n:'Bounce chain',h:'A spring, then platforms up. Reach the sky gate.',mk(){const o=(x,y,w)=>({x,y,w,h:12,o:1});return{
+ solids:[floor(0,800),{x:100,y:G-14,w:60,h:14,b:1},o(230,150,150),o(430,100,90),{x:600,y:150,w:200,h:300}],spikes:[],gate:{x:750,y:150},
+ tick(s,p){if(p.y<130&&!s.a){s.a=1;s.spikes.push(drop(p.x+60,40));msg('The sky has opinions.')}}}}},
+{n:'Rolling pins',h:'Bowling night. You are the pins.',mk(){return{
+ solids:[floor(0,800)],spikes:[],gate:{x:765,y:G},
+ tick(s,p){s.n=(s.n||0)+1;if(s.n%70==0&&s.n<560)s.spikes.push(roll(800,-(2.6+Math.random()*2.2)));
+  if(p.x>60&&!s.m){s.m=1;msg('Strikes are coming. Jump!')}}}}},
+{n:'Elevator duo',h:'Two lifts, one gate on top. Don’t be late.',mk(){return{
+ solids:[floor(0,200),{x:230,y:385,w:80,h:12,my:-1.2,ly:200,hy:385},{x:370,y:150,w:80,h:12,my:1.5,ly:150,hy:385},{x:520,y:150,w:280,h:300}],spikes:[],gate:{x:760,y:150},
+ tick(s,p){if(p.x>540&&!s.q){s.q=1;s.spikes.push({x:p.x+90,y:134,w:30,h:16});msg('Spikes on the top floor. Naturally.')}}}}},
+{n:'Skating rink',h:'Ice. And little spikes taking walks.',mk(){const w=(x,lo,hi,v)=>({x,y:G-26,w:26,h:26,vx:v,lo,hi});return{ice:1,
+ solids:[floor(0,800)],spikes:[w(250,200,380,2.2),w(500,440,660,-2.6)],gate:{x:765,y:G},
+ tick(s,p){if(p.x>80&&!s.m){s.m=1;msg('Brakes are optional. Mostly unavailable.')}}}}},
+{n:'Staircase',h:'A staircase. What a nice, safe staircase.',mk(){return{
+ solids:[floor(0,800),...[0,1,2,3,4].map(i=>({x:120+i*100,y:G-30*(i+1),w:100,h:30*(i+1)})),{x:620,y:G-180,w:180,h:180}],spikes:[],gate:{x:760,y:G-180},
+ tick(s,p){for(let i=0;i<5;i++){if(!s['d'+i]&&p.x>70+i*100){s['d'+i]=1;s.spikes.push(drop(150+i*100,40))}}
+  if(p.x>100&&!s.m){s.m=1;msg('The stairs are fine. The sky is not.')}}}}},
+{n:'Pad roulette',h:'Three pads. They teleport you… somewhere.',mk(){const d=[60,420,700].sort(()=>Math.random()-.5);return{
+ solids:[floor(0,800)],spikes:[sp(560,30)],pads:[{x:250,to:d[0]},{x:300,to:d[1]},{x:350,to:d[2]}],gate:{x:775,y:G},
+ tick(s,p){if(s.cd)s.cd--;else s.pads.forEach(q=>{if(p.on&&Math.abs(p.x+7-q.x)<16){p.x=q.to;s.cd=40;msg('Whoosh! Somewhere new.')}})}}}},
+{n:'Flicker',h:'The gate is flickering. Be there when it’s on.',mk(){return{
+ solids:[floor(0,800)],spikes:[sp(320,30),sp(520,30)],gate:null,lock:{x:750,y:G},
+ tick(s,p){s.n=(s.n||0)+1;s.gate=Math.floor(s.n/70)%2?s.lock:null;
+  if(p.x>600&&!s.q){s.q=1;pop(s,690,24)}}}}},
+{n:'Gravity gauntlet',h:'Pads, spikes, rolling things. Mind your gravity.',mk(){return{
+ solids:[floor(0,800),{x:0,y:-50,w:800,h:50}],spikes:[sp(260,60),{x:420,y:0,w:80,h:16,c:1},sp(600,50)],gate:{x:765,y:G},
+ pads:[{x:150},{x:340,y:0},{x:520},{x:700,y:0}],
+ tick(s,p){flipPads(s,p);if(p.x>380&&!s.r){s.r=1;s.spikes.push(roll(800,-3.2))}}}}},
+{n:'Jackhammer',h:'No jumping. Just timing. Crushers and lasers.',mk(){const c=(x,y,v)=>({x,y,w:40,h:60,c:1,vy:v,a:20,b:340});return{nj:1,
+ solids:[floor(0,800)],spikes:[c(160,60,2.6),{x:300,y:0,w:16,h:G,l:1,ph:0},c(430,260,-2.6),{x:570,y:0,w:16,h:G,l:1,ph:60},c(690,160,2.8)],gate:{x:775,y:G},
+ tick(s,p){s.n=(s.n||0)+1;s.spikes.forEach(k=>{if(k.l)k.off=((s.n+k.ph)%120)<65});if(!s.m&&p.x>60){s.m=1;msg('No jumping. Just good timing.')}}}}},
+{n:'Meteor ice',h:'Slippery floor. Falling spikes. Great combo.',mk(){return{ice:1,
+ solids:[floor(0,800)],spikes:[],gate:{x:765,y:G},
+ tick(s,p){s.n=(s.n||0)+1;if(!s.m&&p.x>60){s.m=1;msg('You can’t brake. They can’t aim.')}
+  if(p.x>60&&p.x<680&&s.n%55==0)s.spikes.push(drop(p.x+80+Math.random()*120))}}}},
+{n:'Blackout',h:'Lights off. Crushers and lasers on.',mk(){const c=(x,y,v)=>({x,y,w:40,h:60,c:1,vy:v,a:20,b:340});return{dark:1,
+ solids:[floor(0,800)],spikes:[c(200,100,2.6),{x:340,y:0,w:16,h:G,l:1,ph:20},c(480,260,-2.6),{x:620,y:0,w:16,h:G,l:1,ph:70}],gate:{x:770,y:G},
+ tick(s,p){s.n=(s.n||0)+1;s.spikes.forEach(k=>{if(k.l)k.off=((s.n+k.ph)%120)<65});if(!s.m&&p.x>60){s.m=1;msg('You can’t see the crushers. They can see you.')}}}}},
+{n:'Pad patrol',h:'Flip gravity to dodge. Patrols walk both floors.',mk(){const w=(x,lo,hi,v)=>({x,y:G-26,w:26,h:26,vx:v,lo,hi}),wc=(x,lo,hi,v)=>({x,y:0,w:26,h:26,c:1,vx:v,lo,hi});return{
+ solids:[floor(0,800),{x:0,y:-50,w:800,h:50}],spikes:[w(220,180,330,2.4),wc(430,380,560,-2.6),w(620,560,660,2.8)],gate:{x:775,y:G},
+ pads:[{x:120},{x:360,y:0},{x:520},{x:730,y:0}],
+ tick(s,p){flipPads(s,p);if(p.x>60&&!s.m){s.m=1;msg('Patrols on the floor. Patrols on the ceiling.')}}}}},
+{n:'Twin ice',h:'Your twin slides too. Both of you hate spikes.',mk(){return{tw:1,ice:1,
+ solids:[floor(0,800)],spikes:[sp(220,30),sp(350,30),sp(500,30)],gate:{x:765,y:G},
+ tick(s,p){const t={x:800-p.x-14,y:p.y,w:14,h:30};
+  if(!dead&&s.spikes.some(k=>hit(t,{x:k.x+4,y:k.y+4,w:k.w-8,h:k.h-4}))){die();msg('Your twin slid into a spike.')}
+  if(p.x>60&&!s.m){s.m=1;msg('Ice for two.')}}}}},
+{n:'Conga crushers',h:'Don’t stop. Don’t get crushed. Don’t blink.',mk(){const h=[];const c=(x,y,v)=>({x,y,w:40,h:60,c:1,vy:v,a:20,b:340});return{
+ solids:[floor(0,800)],spikes:[c(220,100,2.6),c(380,260,-2.6),c(540,40,2.8)],gate:{x:765,y:G},
+ tick(s,p){h.push({x:p.x,y:p.y});
+  if(p.x>100&&!s.g){s.g=1;s.gs=[0,1,2].map(()=>({x:-99,y:-99,w:14,h:30,g:1}));s.gs.forEach(k=>s.spikes.push(k));msg('Three shadows. Three crushers.')}
+  if(s.gs)s.gs.forEach((k,i)=>{const d=90+i*60;if(h.length>d){const q=h[h.length-d];k.x=q.x;k.y=q.y}})}}}},
+{n:'Acrobat II',h:'Wider gaps. Falling spikes. Same two tricks.',mk(){return{dash:0,
+ solids:[floor(0,120),floor(300,60),floor(540,60),floor(720,80)],spikes:[],gate:{x:775,y:G},
+ tick(s,p){if(!s.m&&p.x>40){s.m=1;s.dj=1;s.dash=1;msg('Double jump AND dash. They recharge on platforms.')}
+  if(p.on&&(p.x<115||(p.x>305&&p.x<355)||(p.x>545&&p.x<595))){s.dj=1;s.dash=1}
+  if(p.x>150&&!s.a){s.a=1;s.spikes.push(drop(p.x+110,60))}
+  if(p.x>400&&!s.b){s.b=1;s.spikes.push(drop(p.x+110,60))}
+  if(p.x>620&&!s.q){s.q=1;pop(s,750,24)}}}}},
+{n:'Gate boss II',h:'Three gates again. They brought friends.',mk(){return{
+ solids:[floor(0,800)],spikes:[],fake:{x:740,y:G},gate:null,st:0,
+ tick(s,p){if(s.fake&&at(p,s.fake)){s.st++;
+  if(s.st==1){s.fake.x=60;s.flip=1;s.spikes.push(roll(800,-3.2));msg('Decoy one. Controls swapped. Rolling!')}
+  else if(s.st==2){s.fake.x=420;s.flip=0;s.spikes.push(drop(p.x+99,90),{x:300,y:340,w:40,h:60,c:1,vy:-2.6,a:20,b:340});msg('Decoy two. Raining. And a crusher.')}
+  else{s.fake=null;s.hg=1;s.gate={x:560+(Math.random()*180|0),y:G};pop(s,640,24);msg('The real gate is hiding. Somewhere right.')}}}}}},
+{n:'Haunted mirror',h:'Mirrored. Dark. Blinking spikes. A ghost follows.',mk(){const h=[];return{mx:1,dark:1,
+ solids:[floor(0,800)],spikes:[sp(240,40),sp(400,40),sp(560,40)].map((k,i)=>{k.ph=i*35;return k}),gate:{x:765,y:G},
+ tick(s,p){s.n=(s.n||0)+1;h.push(p.x);s.spikes.forEach(k=>{if(k.ph!==undefined)k.off=((s.n+k.ph)%100)<50});
+  if(p.x>140&&!s.g){s.g=1;s.gh={x:-99,y:-99,w:14,h:30,g:1};s.spikes.push(s.gh);msg('Boo. Backwards.')}
+  if(s.gh&&h.length>130){s.gh.x=h[h.length-130];s.gh.y=G-30}}}}},
+{n:'Final gate',h:'The last gate. Trust nothing.',mk(){return{
+ solids:[floor(0,380),floor(380,90),floor(470,330)],spikes:[sp(580)],clouds:[{x:300}],gate:{x:750,y:G},
+ tick(s,p){const g=s.gate,c=s.clouds[0];
+  if(p.x>150&&!s.c){s.c=1;msg('The cloud leaves. Suspicious.')}if(s.c)c.x+=5;
+  if(p.x>350&&!s.t){s.t=1;msg('The floor says: “Bye!”')}
+  if(s.t){const t=s.solids[1];t.vy=(t.vy||0)+.6;t.y+=t.vy}
+  if(p.x>500&&!s.f){s.f=1;s.flip=1;msg('Controls swapped. Again.')}
+  if(p.x>640&&!s.a){s.a=1;s.flip=0;g.x=60;msg('The gate says: “Nope. Over here.”')}
+  if(s.a==1&&p.x<110){s.a=2;g.x=740;s.spikes.push(roll(-30,3));msg('The gate says: “Just kidding.” Also, run.')}}}}},
+{n:'The Last Gate',h:'Level 100. Three zones. Two checkpoints. Zero mercy.',mk(){const cp=mem.cp||0,ph=(Math.random()*100)|0,sps=[];
+ if(cp<270)sps.push({x:205,y:340,w:40,h:60,c:1,vy:-2.8,a:20,b:340},{x:140,y:0,w:16,h:G,l:1,ph});
+ if(cp<540)sps.push(sp(330,80),{x:500,y:0,w:60,h:16,c:1});
+ return{fl:[270,540],
+ solids:[floor(0,620),floor(690,110),{x:0,y:-50,w:800,h:50}],spikes:sps,pads:cp<540?[{x:290},{x:450,y:0}]:[],gate:{x:775,y:G},
+ tick(s,p){s.n=(s.n||0)+1;s.spikes.forEach(k=>{if(k.l)k.off=((s.n+ph)%100)<55});flipPads(s,p);
+  [270,540].forEach(f=>{if(p.x>f&&(mem.cp||0)<f){mem.cp=f;msg('Checkpoint reached!')}});
+  if(cp<270&&s.n%80==0&&p.x<250)s.spikes.push({x:800,y:Math.random()<.5?G-62:G-18,w:18,h:14,vx:-4.2});
+  if(cp<540&&p.x>275&&!s.r){s.r=1;s.spikes.push(roll(-30,3));msg('Zone 2: gravity pads. And something rolling behind you.')}
+  if(p.x>555&&!s.f){s.f=1;s.flip=1;msg('Zone 3: controls swapped!')}
+  if(p.x>570&&!s.d){s.d=1;s.spikes.push(drop(p.x+99,90))}
+  if(p.x>700&&!s.q){s.q=1;pop(s,745,22)}}}}}
+];
+function flipPads(s,p){if(s.cd)s.cd--;else s.pads.forEach(d=>{if(p.on&&(d.y===undefined)==!s.gf&&Math.abs(p.x+7-d.x)<16){s.gf=s.gf?0:1;s.cd=40;msg(s.gf?'Gravity: up.':'Gravity: down.')}})}
+function at(p,g){return g&&Math.abs(p.x+7-g.x)<18&&Math.abs(p.y+p.h-g.y)<12}
+
+/* ===== Skins, daily level, timer, share ===== */
+const SKINS=[{n:'Classic',c:null,h:0,d:0},{n:'Ruby',c:'#c0392b',h:0,d:10},{n:'Cap',c:null,h:'cap',d:25},{n:'Ocean',c:'#1f6fb5',h:0,d:40},{n:'Jungle',c:'#1f8f5f',h:'cap',d:60},{n:'Royal',c:'#7a3fb0',h:'crown',d:100},{n:'Top hat',c:'#14202b',h:'top',d:150},{n:'Gold',c:'#c79a12',h:'crown',d:250}];
+function pman(){const k=SKINS[skin]||SKINS[0];man(P,dead?C.trap:(k.c||C.ink));if(k.h)hat(P,k.h,dead?C.trap:(k.c||C.ink))}
+function hat(p,t,col){const cx=p.x+7,y=p.y;ctx.save();ctx.fillStyle=t==='crown'?'#e0b020':col;ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=1;
+ if(t==='cap'){ctx.beginPath();ctx.arc(cx,y+3.5,6.5,Math.PI,0);ctx.fill();ctx.fillRect(p.face>0?cx:cx-9,y+3,9,2)}
+ else if(t==='top'){ctx.fillRect(cx-8,y-1,16,2.5);ctx.fillRect(cx-5,y-9,10,9)}
+ else{ctx.beginPath();ctx.moveTo(cx-6,y+1);ctx.lineTo(cx-6,y-6);ctx.lineTo(cx-3,y-3);ctx.lineTo(cx,y-7);ctx.lineTo(cx+3,y-3);ctx.lineTo(cx+6,y-6);ctx.lineTo(cx+6,y+1);ctx.closePath();ctx.fill()}
+ ctx.restore()}
+function checkSkins(){SKINS.forEach((k,i)=>{if(!unl.has(i)&&deaths>=k.d){unl.add(i);toast={t:260,x:'★ New skin unlocked: '+k.n+'!'};sfx('w');save()}})}
+const today=()=>new Date().toISOString().slice(0,10);
+function dailyIdx(){let h=0;for(const c of today())h=(h*31+c.charCodeAt(0))>>>0;return h%L.length}
+function dailyCheck(){if(idx!==dailyIdx()||dly.l===today())return;const y=new Date(Date.now()-864e5).toISOString().slice(0,10),st=(dly.l===y?(dly.st||0):0)+1;dly={l:today(),st};toast={t:300,x:'★ Daily level done! Streak: '+st};save()}
+function timerDraw(){if(!showTm||won||nmo)return;ctx.save();ctx.font='bold 20px "Comic Sans MS","Chalkboard SE",cursive';ctx.textAlign='right';ctx.fillStyle=C.ink;ctx.globalAlpha=.8;ctx.fillText((lt/60).toFixed(2)+'s'+(bt[idx]?'   best '+bt[idx]+'s':''),790,26);ctx.restore()}
+async function shareScore(){
+ const text='I died '+deaths+' times in Stickman vs. the Gate (level '+(idx+1)+' of '+L.length+'). Can you beat me?';
+ try{const N=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Share;
+  if(N){await N.share({title:'Stickman vs. the Gate',text,url:SHARE_URL,dialogTitle:'Challenge a friend'});return}
+  if(navigator.share){await navigator.share({title:'Stickman vs. the Gate',text,url:SHARE_URL});return}
+  await navigator.clipboard.writeText(text+' '+SHARE_URL);msg('Copied! Paste it anywhere to challenge a friend.')}
+ catch(e){try{const t=document.createElement('textarea');t.value=text+' '+SHARE_URL;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove();msg('Copied! Paste it anywhere to challenge a friend.')}catch(e2){}}}
+let mv='lv';/* menu view: 'lv' = levels, 'sk' = skins */
+async function unlockSkin(i){const k=SKINS[i];if(unl.has(i)){skin=i;save();return}
+ if(adOn()){const ok=await AD.show('rewarded');if(ok){unl.add(i);skin=i;save();toast={t:260,x:'★ Skin unlocked: '+k.n+'!'}}else msg('No unlock: the ad was closed early or none is available. Try again.')}
+ else msg('Reach '+k.d+' deaths to unlock '+k.n+' (you have '+deaths+').')}
+function load(i){fw=[];idx=i;mem={};won=0;ld=0;reset();msg(L[i].h)}
+
+function levelsHtml(){const di=dailyIdx(),dn=dly.l===today();
+ const tools='<div class="tools"><button data-a="daily">Daily: '+(di+1)+' · '+L[di].n+(dn?' ✓':'')+(dly.st?' 🔥'+dly.st:'')+'</button><button data-a="skins">Skins</button><button data-a="timer">Timer: '+(showTm?'on':'off')+'</button>'+(HIDE_SHARE?'':'<button data-a="share">Share</button>')+(AD.privacy?'<button data-a="privacy">Ad privacy</button>':'')+'</div>';
+ return '<div class="st">Pick a level</div>'+tools+L.map((l,i)=>'<button data-i="'+i+'"'+(cl.has(i)?' class="done"':'')+(i==idx?' style="outline:3px solid var(--trap)"':'')+'><b>'+(i+1)+'</b><small>'+l.n+(bt[i]?' · '+bt[i]+'s':'')+'</small></button>').join('')+'<button id="rp" class="rp">Reset progress</button>'}
+function skinsHtml(){return '<div class="st">Skins</div><div class="tools"><button data-a="levels">← Back to levels</button></div>'+SKINS.map((k,i)=>{const u=unl.has(i);return '<button data-s="'+i+'"'+(i==skin?' style="outline:3px solid var(--trap)"':'')+(u?' class="done"':'')+'><b>'+(u?(i==skin?'✓':'★'):'🔒')+'</b><small>'+k.n+'<br>'+(u?(i==skin?'in use':'unlocked'):(adOn()?'watch ad<br>or '+k.d+' deaths':k.d+' deaths'))+'</small></button>'}).join('')}
+function menu(v){mo=v===undefined?!mo:v;if(!mo)mv='lv';$('sel').hidden=!mo;if(mo)$('sel').innerHTML=mv==='sk'?skinsHtml():levelsHtml();if(document.activeElement)document.activeElement.blur()}
+$('lv').onclick=()=>menu();$('sel').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ const a=b.dataset.a;if(a){if(a==='daily'){menu(0);load(dailyIdx())}else if(a==='skins'){mv='sk';menu(1)}else if(a==='levels'){mv='lv';menu(1)}else if(a==='timer'){showTm=!showTm;save();menu(1)}else if(a==='share'){shareScore()}else if(a==='privacy'){try{AD.sdk.showPrivacyOptionsForm()}catch(x){}}return}
+ if(b.dataset.s!==undefined){unlockSkin(+b.dataset.s).then(()=>menu(1));return}
+ if(b.id==='rp'){if(b.dataset.s){cl=new Set();deaths=0;menu(0);load(0)}else{b.dataset.s=1;b.textContent='Tap again to erase all progress'}return}
+ menu(0);load(+b.dataset.i)};
+$('go').onclick=startGame;$('ni').oninput=nameHint;
+$('opts').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=b.id;
+ if(i==='pl'){save();showHome('start');b.blur();return}
+ if(i==='snd'){snd=!snd;music()}else if(i==='mus'){mus=!mus;ac();music()}
+ else if(i==='pa'){if(!won&&!nmo)pz=!pz}else if(i==='fs'){try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}}
+ else if(i==='rs'){if(!won&&!mo)reset()}else if(i==='sk'){skipLevel()}
+ opts();save();b.blur()};
+cv.addEventListener('pointerdown',()=>{ac();if(pz){pz=0;opts();return}if(won){deaths=0;tt=0;load(0)}});
+document.querySelectorAll('#tc button').forEach(b=>{const k=b.dataset.k,on=e=>{e.preventDefault();ac();K[k]=1;b.classList.add('on')},off=e=>{e.preventDefault();K[k]=0;b.classList.remove('on')};
+ b.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(t=>b.addEventListener(t,off));b.addEventListener('contextmenu',e=>e.preventDefault())});
+function reset(){S=L[idx].mk();P={x:mem.cp||S.sx||30,y:G-30,w:14,h:30,vx:0,vy:0,on:0,face:1,ph:0};dead=0;lt=0;idle=0;hud()}
+function hud(){$('lvl').textContent='Level '+(idx+1)+' of '+L.length+': '+L[idx].n;$('dth').textContent=(pname?pname+' · ':'')+'Deaths: '+deaths;opts();save()}
+const roast=['Ouch.','Classic.','You saw that coming. Didn’t you?','The level lied to you.','Try again. It’s fine.','Trust issues start here.'];
+const pick=a=>a[Math.random()*a.length|0];
+const rage=['Deep breaths. Then jump.','Have you tried a different strategy? Any strategy?','Spikes: 1. You: 0.','Your stickman has asked for a day off.','The level is not mad. It’s just disappointed.','Maybe the gate is the stickman and you are the trap.'];
+const comic=n=>[`New record, ${n}! Of dying, but still.`,`${n}, even I’m getting dizzy. Take a breath.`,`Dear ${n}: the spikes say “we’re sorry.” They’re not.`,`Ten deaths! ${n} unlocked: “Why Is It Always Spikes”.`,`${n}, you’re not bad. The level is just rude.`,`Ten Deaths Achieved, ${n}! Press Skip, or be a legend.`,`Ten deaths, ${n}?! Even the spikes are getting worried.`,`${n}, my friend… the gate isn’t going anywhere. Neither are the spikes.`,`BREAKING NEWS: ${n} dies 10 times. Experts are shocked. Mostly amused.`,`Ten! ${n}, have you tried… not touching the red things?`,`Hello ${n}! It’s your stickman. I’ve filed a complaint.`,`${n}, I believe in you. The spikes believe in you too. Very much.`];
+const byLvl={10:'Ten deaths on one level. A comic strip about you is being drawn.',3:'Three deaths. The level is just warming up.',5:'Five deaths. The stickman is filing a complaint.',8:'Eight. Even the spikes feel a little bad for you.',12:'Twelve deaths. Have you tried not dying?',16:'Sixteen. The gate is laughing quietly.',20:'Twenty. We’re naming the spike after you.',30:'Thirty deaths. This isn’t a skill issue, it’s a lifestyle.'};
+const byTot={25:'25 deaths total. Casual.',50:'50 deaths. The stickman has joined a union.',100:'100 deaths! Achievement unlocked: Persistence.',200:'200 deaths. The spikes sent you a fruit basket.',300:'300 deaths. At this point it’s performance art.'};
+const close=['SO close. The gate felt that.','The gate saw everything.','One more step. ONE.','The gate is trying not to laugh.','Wah wah waaah.'];
+roast.push('Boing! Wait, that was a spike.','Spikes: undefeated.','That’s the spirit! Do it again.','Your stickman said a very bad word.','Gravity: 1. You: 0.','Bold strategy. It didn’t work.','Task failed successfully.','Have you tried jumping? Earlier?','You’re doing great. (This is a lie.)','Oof. Even your shadow flinched.','Respawning one confused stickman…','The level thanks you for your service.','Nice try. Cute, even.','Plot twist: the floor was the trap.');
+rage.push('Plan B: panic. Plan C: more panic.','Take a sip of water. Then try again.','The gate is cheering for you. Quietly.','This is not a bug, it’s a personality.','Your stickman has started a support group.','If at first you don’t succeed, die, die again.','I would help, but I’m just a message.','Statistically, the next try is the one.','The spikes ask you to please stop apologizing.');
+close.push('Almost! The gate just blinked.','Inches away. Tiny, tiny inches.','The gate is sweating too.','You could smell victory. It smelled like spikes.','So close you could high-five the gate.','Why must you hurt me like this, level?');
+const fallMsg=['Gravity wins again.','Mind the gap. The gap did not mind you.','Down you go!','Into the void, waving goodbye.','The pit sends its regards.'];
+const timeMsg=['Time’s up. Literally.','The clock won this round.','Tick tock. Mostly tock.'];
+const idleMsg=['Are you waiting for the gate to walk over?','Hello? The level won’t play itself.','Taking a break? Same.','I can wait forever. You, maybe less so.','Fun fact: standing still is not a strategy.'];
+const QF=['Flawless. Suspicious.','Zero deaths?! Did you read the level notes?','Clean run. The level is filing a protest.','No deaths. Are you a cheat code?'];
+const QN=['Level cleared!','Gate reached. It pretended to be surprised.','Nice one!','The gate lets you pass. Reluctantly.','Onward!'];
+const QH=['You did it! After all that. Wow.','Finally! The gate and you can both rest.','Persistence level: maximum.','The comic strip needs a happy ending. Congrats!'];
+Object.assign(byLvl,{4:'Four deaths. Lesson one: pain.',6:'Six. The stickman is writing a will.',7:'Seven deaths. Lucky? Nope.',9:'Nine. One more and something fun happens.',14:'Fourteen. Worried and entertained.',18:'Eighteen. The level wrote about you in its diary.',25:'Twenty-five. You deserve a trophy. We don’t have one.',40:'Forty deaths. This is now a documentary.',50:'Fifty on one level. Legend. Or very stubborn.'});
+Object.assign(byTot,{10:'10 deaths total. The warm-up is over.',75:'75 deaths. The spikes know your name.',150:'150 deaths. You’re famous in spike circles.',250:'250 deaths. The gate is starting to like you.',400:'400 deaths. Respect.',500:'500 deaths! The stickman is a veteran now.',1000:'1000 deaths. A thousand ways to say “ouch”.'});
+const fmt=f=>{const t=f/60|0;return (t/60|0)+':'+('0'+t%60).slice(-2)};
+function burst(x,y,n,win){for(let i=0;i<n;i++)parts.push({x,y,vx:(Math.random()-.5)*(win?9:7),vy:-Math.random()*(win?9:6)-1,t:50+Math.random()*30,c:win?pick([C.gate,C.trap,C.ink]):C.trap})}
+function gain(id,txt){if(!ach.has(id)){ach.add(id);toast={t:260,x:'★ '+txt};sfx('w');save()}}
+function gainDeaths(){if(deaths==1)gain('first','First blood: you died!');if(deaths==10)gain('d10','Warming up: 10 deaths');if(deaths==100)gain('d100','Century club: 100 deaths');if(deaths==500)gain('d500','Spike magnet: 500 deaths')}
+function levelDone(){cl.add(idx);dailyCheck();sfx('w');burst(P.x+7,P.y,34,1);
+ const t=+(lt/60).toFixed(1),b=bt[idx];let tx=' Time: '+t+'s.';
+ if(!b||t<b){bt[idx]=t;if(b)tx=' NEW BEST: '+t+'s!'}else tx+=' (Best: '+b+'s)';
+ if(idx==0)gain('l1','First escape: level 1 cleared');if(ld==0&&idx>1)gain('clean','Clean sheet: a level with zero deaths');
+ if(idx==9)gain('l10','Double digits: level 10 beaten');if(idx==49)gain('l50','Halfway: level 50 beaten');if(idx==98)gain('l99','Final gate down!');if(idx==L.length-1)gain('win','Legend: all 100 levels beaten!');
+ save();return pick(ld==0?QF:ld>=10?QH:QN)+tx}
+const GOLD='#e8b923';
+function fanfare(){[[523,0],[659,150],[784,300],[1047,450],[784,720],[1047,860],[1319,1000],[1047,1200],[1319,1330],[1568,1460]].forEach(a=>setTimeout(()=>{tone(a[0],.4,'triangle',.1);tone(a[0]/2,.4,'square',.03)},a[1]))}
+function celebrate(){cel++;
+ ctx.save();ctx.fillStyle=C.paper;ctx.globalAlpha=.93;ctx.fillRect(0,0,800,450);
+ ctx.translate(400,225);ctx.rotate(cel*.004);ctx.fillStyle=GOLD;ctx.globalAlpha=.16;
+ for(let i=0;i<16;i++){ctx.rotate(Math.PI/8);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(720,-45);ctx.lineTo(720,45);ctx.fill()}
+ ctx.restore();
+ if(cel%22==1){const x=100+Math.random()*600,y=70+Math.random()*130,c=pick([C.gate,C.trap,GOLD,'#3b82f6']);for(let i=0;i<30;i++){const a=i/30*6.283,v=2+Math.random()*2;fw.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:70,c,r:4})}sfx('p')}
+ if(cel%2==0)fw.push({x:Math.random()*800,y:-6,vx:(Math.random()-.5)*1.2,vy:2+Math.random()*2.5,t:220,c:pick([C.gate,C.trap,GOLD,'#3b82f6','#ec4899']),r:0});
+ fw=fw.filter(q=>q.t>0&&q.y<460);
+ fw.forEach(q=>{q.x+=q.vx;q.y+=q.vy;if(q.r)q.vy+=.05;q.t--;ctx.globalAlpha=Math.min(1,q.t/25);ctx.fillStyle=q.c;if(q.r)ctx.fillRect(q.x,q.y,q.r,q.r);else ctx.fillRect(q.x,q.y,6,10)});
+ ctx.globalAlpha=1;ctx.textAlign='center';
+ ctx.save();const k=1+Math.sin(cel*.08)*.05;ctx.translate(400,92);ctx.scale(k,k);ctx.font='64px "Patrick Hand","Comic Sans MS",cursive';ctx.lineWidth=7;ctx.strokeStyle=C.paper;ctx.fillStyle=C.gate;ctx.strokeText('YOU ESCAPED!',0,0);ctx.fillText('YOU ESCAPED!',0,0);ctx.restore();
+ ctx.fillStyle=C.ink;ctx.font='32px "Patrick Hand","Comic Sans MS",cursive';ctx.fillText('Congratulations, '+(pname||'hero')+'!',400,140);
+ ctx.fillStyle=GOLD;ctx.strokeStyle=C.ink;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(366,175);ctx.lineTo(434,175);ctx.lineTo(424,222);ctx.quadraticCurveTo(418,240,404,244);ctx.lineTo(396,244);ctx.quadraticCurveTo(382,240,376,222);ctx.closePath();ctx.fill();ctx.stroke();
+ ctx.beginPath();ctx.arc(366,192,14,Math.PI*.5,Math.PI*1.5);ctx.stroke();ctx.beginPath();ctx.arc(434,192,14,Math.PI*1.5,Math.PI*.5);ctx.stroke();
+ ctx.fillRect(396,244,8,22);ctx.strokeRect(396,244,8,22);ctx.fillRect(378,266,44,12);ctx.strokeRect(378,266,44,12);
+ ctx.fillStyle=C.ink;ctx.font='bold 26px "Patrick Hand","Comic Sans MS",cursive';ctx.fillText('100',400,215);
+ man({x:250,y:230-Math.abs(Math.sin(cel*.12))*34,w:14,h:30,face:1,ph:cel*.4,on:1},C.ink);
+ man({x:536,y:230-Math.abs(Math.sin(cel*.12+1.5))*34,w:14,h:30,face:-1,ph:cel*.4,on:1},C.ink);
+ ctx.fillStyle=C.ink;ctx.font='26px "Patrick Hand","Comic Sans MS",cursive';
+ ctx.fillText('Levels beaten: '+cl.size+'/'+L.length+'   ·   Deaths: '+deaths,400,318);
+ ctx.fillText('Time: '+fmt(tt)+'   ·   Achievements: '+ach.size,400,350);
+ ctx.globalAlpha=.55+Math.sin(cel*.1)*.45;ctx.fillText('Press Enter or tap to play again',400,405);ctx.globalAlpha=1}
+function toastDraw(){if(!toast||toast.t<=0)return;toast.t--;ctx.save();ctx.font='bold 18px "Comic Sans MS","Chalkboard SE",cursive';ctx.textAlign='left';
+ const w=ctx.measureText(toast.x).width+24;ctx.globalAlpha=Math.min(1,toast.t/25);ctx.fillStyle=C.paper;ctx.strokeStyle=C.gate;ctx.lineWidth=3;ctx.fillRect(790-w,412,w,30);ctx.strokeRect(790-w,412,w,30);ctx.fillStyle=C.ink;ctx.fillText(toast.x,802-w,433);ctx.restore()}
+function pauseDraw(){if(!pz||won||nmo)return;ctx.save();ctx.globalAlpha=.85;ctx.fillStyle=C.paper;ctx.fillRect(0,0,800,450);ctx.globalAlpha=1;ctx.fillStyle=C.ink;ctx.textAlign='center';
+ ctx.font='44px "Patrick Hand","Comic Sans MS",cursive';ctx.fillText('Paused',400,210);ctx.font='24px "Patrick Hand","Comic Sans MS",cursive';ctx.fillText('Press P or tap to resume',400,255);ctx.restore()}
+function die(c){if(dead)return;const nr=nearGate();dsound(c);burst(P.x+7,P.y+15,16);dead=26;deaths++;ld++;hud();gainDeaths();checkSkins();if(ld%10==0)bub={t:300,x:pick(comic(pname||'friend'))};let t=byTot[deaths]||byLvl[ld]||pick(nr?close:c==='time'?timeMsg:c==='fall'&&Math.random()<.6?fallMsg:ld>=6?rage:roast);if(ld>=skN()&&idx+1<L.length)t+=(matchMedia('(pointer:coarse)').matches?' (Tap Skip':' (Press N')+(adOn()?' to skip this level by watching a short ad.)':' to skip this level.)');msg(t);
+ if(AD.p==='poki'||ld%(AD.p==='test'?3:8)==0)setTimeout(()=>{if(!won&&!mo&&!nmo&&!pz)AD.show('midgame')},700)}
+const K={};
+addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT'){if(e.key==='Enter')e.target.blur();return}if(home)return;const k=e.key.toLowerCase();if(['arrowleft','arrowright','arrowup','arrowdown',' '].includes(k))e.preventDefault();K[k]=1;ac();
+ if(k==='r'&&!won&&!mo)reset();if(k==='l')menu();if(k==='p'&&!won&&!nmo){pz=!pz;opts()}if(k==='m'){snd=!snd;music();opts();save()}if(k==='escape'){if(mo)menu(0);else if(AD.p==='poki'&&!won&&!nmo&&!AD.busy){pz=!pz;opts()}}if(k==='n')skipLevel();if(k==='enter'&&won){deaths=0;tt=0;load(0)}});
+addEventListener('keyup',e=>K[e.key.toLowerCase()]=0);addEventListener('blur',()=>{for(const k in K)K[k]=0});
+const hit=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+function step(){
+ if(won||mo||nmo||pz||home||AD.busy)return;if(bub&&bub.t>0)bub.t--;
+ if(dead){if(--dead<=0)reset();return}
+ const p=P,s=S;
+ if(p.ride&&p.ride.cv)p.x+=p.ride.cv;
+ s.solids.forEach(r=>{if(r.mv){r.x+=r.mv;if(r.x<r.lo||r.x>r.hi)r.mv=-r.mv;if(p.ride===r)p.x+=r.mv}if(r.my){r.y+=r.my;if(r.y<r.ly||r.y>r.hy)r.my=-r.my;if(p.ride===r)p.y+=r.my}});
+ let d=((K.arrowright||K.d)?1:0)-((K.arrowleft||K.a)?1:0);if(s.flip)d=-d;if(s.auto)d=s.auto;
+ {const tv=d*3.4*(s.sp||1);p.vx=s.ice?p.vx+(tv-p.vx)*.05:tv}if(d)p.face=d;p.ph+=Math.abs(p.vx)*.09;
+ let up=s.gf?-1:1;if(up>0)p.vy=Math.min(p.vy+.55*(s.grav||1),12);else p.vy=Math.max(p.vy-.55*(s.grav||1),-12);if(s.sw)p.vy=Math.max(-3.2,Math.min(p.vy,3));
+ const jk=K.arrowup||K.w||K[' '],jv=(s.jv||-10)*up;if(p.on){p.cy=0;p.jd=0}else p.cy=(p.cy||0)+1;if(jk&&!p.jh)p.jb=6;else if(p.jb>0)p.jb--;
+ if(s.gk){if(jk&&!p.jh&&p.on){s.gf=s.gf?0:1;up=-up;p.on=0}}
+ else if((jk||p.jb>0||s.pogo)&&(p.on||(p.cy<=6&&!p.jd))&&!s.nj){p.vy=jv;p.on=0;p.jd=1;p.jb=0;sfx('j')}else if(jk&&!p.jh&&s.dj>0&&!s.nj){p.vy=jv;s.dj--;p.jb=0;sfx('j')}
+ p.jh=jk;if(s.sw&&jk&&!p.on&&p.vy>-3)p.vy-=.9;
+ if(K.shift&&s.dash>0&&!p.ds){p.ds=1;p.dt=12;s.dash--;sfx('h')}if(!K.shift)p.ds=0;if(p.dt>0){p.dt--;p.vy=0;p.x+=p.face*7}
+ p.x=Math.max(0,Math.min(800-p.w,p.x+p.vx+(p.on&&s.cv?s.cv:0)+(s.wind||0)));
+ s.solids.forEach(r=>{if(hit(p,r)&&!r.o){if(r.pu&&p.vx){const ox=r.x;r.x+=p.vx;if(s.solids.some(q=>q!==r&&hit(r,q)))r.x=ox}if(hit(p,r))p.x=p.vx>0?r.x-p.w:r.x+r.w}});
+ p.y+=p.vy;p.on=0;p.ride=0;
+ s.solids.forEach(r=>{if(hit(p,r)&&(!r.o||(p.vy>0&&p.y+p.h-p.vy<=r.y+.5))){r.s=1;const dn=p.vy*up>0;if(dn){p.y=up>0?r.y-p.h:r.y+r.h;p.on=1;p.ride=r}else p.y=up>0?r.y+r.h:r.y-p.h;p.vy=0;if(dn&&r.b){p.vy=-17*up;p.on=0;sfx('s')}}});
+ s.spikes.forEach(k=>{if(k.vx){k.x+=k.vx;if(k.lo!==undefined&&(k.x<k.lo||k.x>k.hi))k.vx=-k.vx}if(k.vy){k.y+=k.vy;if(k.y<k.a||k.y>k.b)k.vy=-k.vy}if(k.f){k.y+=9;if(k.y+k.h>=G){k.y=G-k.h;k.f=0}}
+  if(!k.off&&hit(p,{x:k.x+4,y:k.y+4,w:k.w-8,h:k.h-4}))die('spike')});
+ s.tick(s,p);lt++;tt++;if(Math.abs(p.vx)>.1||!p.on)idle=0;else if(++idle%600==400)msg(pick(idleMsg));
+ if(s.keys){s.keys.forEach(k=>{if(!k.g&&Math.hypot(p.x+7-k.x,p.y+15-k.y)<24)k.g=1});if(!s.gate&&s.lock&&s.keys.every(k=>k.g)){s.gate=s.lock;msg('The gate is unlocked.')}}
+ if(p.y>480||p.y<-90)die('fall');
+ if(at(p,s.gate)){const q=levelDone();if(idx+1<L.length){load(idx+1);msg(q+' '+L[idx].h);AD.show('midgame')}else{won=1;cel=0;fw=[];fanfare();msg('You escaped, '+(pname||'hero')+'! '+q)}}
+}
+function spikes(k){if(k.l){ctx.fillStyle=C.trap;ctx.fillRect(k.x,k.y,k.w,k.h);return}const n=Math.max(1,Math.round(k.w/20)),w=k.w/n;ctx.beginPath();
+ for(let i=0;i<n;i++){const x=k.x+i*w;if(k.f||k.c){ctx.moveTo(x,k.y);ctx.lineTo(x+w/2,k.y+k.h);ctx.lineTo(x+w,k.y)}else{ctx.moveTo(x,k.y+k.h);ctx.lineTo(x+w/2,k.y);ctx.lineTo(x+w,k.y+k.h)}}
+ ctx.fillStyle=C.trap;ctx.fill()}
+function gate(g,col){ctx.beginPath();ctx.moveTo(g.x-14,g.y);ctx.lineTo(g.x-14,g.y-34);ctx.arc(g.x,g.y-34,14,Math.PI,0);ctx.lineTo(g.x+14,g.y);
+ ctx.globalAlpha=.25;ctx.fillStyle=col;ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle=col;ctx.lineWidth=4;ctx.stroke()}
+function gt(g,col){if(g.up){ctx.save();ctx.translate(0,2*(g.y-30));ctx.scale(1,-1);gate({x:g.x,y:g.y-30},col);ctx.restore()}else gate(g,col)}
+function cloud(x){ctx.fillStyle=C.paper;ctx.strokeStyle=C.ink;ctx.lineWidth=3;ctx.beginPath();
+ [[-22,0,16],[0,-8,20],[22,0,16]].forEach(a=>{ctx.moveTo(x+a[0]+a[2],60+a[1]);ctx.arc(x+a[0],60+a[1],a[2],0,7)});ctx.fill();ctx.stroke()}
+function man(p,col){const cx=p.x+7,y=p.y,sw=Math.sin(p.ph)*(p.on?8:3);
+ ctx.strokeStyle=col;ctx.lineWidth=3;ctx.lineCap='round';ctx.beginPath();ctx.arc(cx,y+6,6,0,7);
+ ctx.moveTo(cx,y+12);ctx.lineTo(cx,y+21);
+ ctx.moveTo(cx,y+14);ctx.lineTo(cx+sw,y+20);ctx.moveTo(cx,y+14);ctx.lineTo(cx-sw,y+20);
+ ctx.moveTo(cx,y+21);ctx.lineTo(cx-sw,y+30);ctx.moveTo(cx,y+21);ctx.lineTo(cx+sw,y+30);ctx.stroke();
+ ctx.fillStyle=col;ctx.beginPath();ctx.arc(cx+p.face*2.5,y+5,1.3,0,7);ctx.fill()}
+function draw(){
+ ctx.drawImage(gc,0,0);
+ const s=S;ctx.save();if(s.mx){ctx.translate(800,0);ctx.scale(-1,1)}if(s.my){ctx.translate(0,450);ctx.scale(1,-1)}
+ s.solids.forEach(r=>{if(r.i&&!r.s)return;ctx.globalAlpha=.14;ctx.fillStyle=C.ink;ctx.fillRect(r.x,r.y,r.w,r.h);ctx.globalAlpha=1;
+  ctx.strokeStyle=r.b?C.gate:C.ink;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(r.x,r.y);ctx.lineTo(r.x+r.w,r.y);ctx.stroke();if(r.pu){ctx.lineWidth=3;ctx.strokeRect(r.x,r.y,r.w,r.h)}if(r.cv){ctx.fillStyle=C.ink;ctx.globalAlpha=.5;ctx.font='16px monospace';ctx.textAlign='left';ctx.fillText((r.cv<0?'‹ ':'› ').repeat(Math.ceil(r.w/16)),r.x+4,r.y+18);ctx.globalAlpha=1}});
+ if(s.cv){ctx.globalAlpha=.35;ctx.fillStyle=C.ink;ctx.textAlign='left';ctx.font='20px monospace';ctx.fillText((s.cv<0?'‹  ':'›  ').repeat(60),0,G+32);ctx.globalAlpha=1}
+ (s.pads||[]).forEach(d=>{ctx.strokeStyle=C.gate;ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(d.x,d.y===undefined?G:d.y,22,6,0,0,7);ctx.stroke()});
+ if(s.wz){ctx.globalAlpha=.12;ctx.fillStyle=C.gate;ctx.fillRect(s.wz[0],0,s.wz[1]-s.wz[0],G);ctx.globalAlpha=1}
+ (s.fl||[]).forEach(x=>{ctx.strokeStyle=C.ink;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,G);ctx.lineTo(x,G-50);ctx.stroke();ctx.fillStyle=(mem.cp||0)>=x?C.gate:C.trap;ctx.fillRect(x,G-50,22,14)});
+ if(s.flag){ctx.strokeStyle=C.ink;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(s.flag,G);ctx.lineTo(s.flag,G-50);ctx.stroke();ctx.fillStyle=mem.cp?C.gate:C.trap;ctx.fillRect(s.flag,G-50,22,14)}
+ (s.keys||[]).forEach(k=>{if(!k.g){ctx.strokeStyle=C.gate;ctx.lineWidth=4;ctx.beginPath();ctx.arc(k.x,k.y,8,0,7);ctx.stroke()}});
+ if(s.lock&&!s.gate){ctx.globalAlpha=.3;gate(s.lock,C.ink);ctx.globalAlpha=1}
+ (s.clouds||[]).forEach(c=>cloud(c.x));
+ s.spikes.forEach(k=>{ctx.globalAlpha=k.off?.15:k.g?.55:1;k.g?man({x:k.x,y:k.y,w:14,h:30,face:1,ph:0,on:1},C.trap):spikes(k)});ctx.globalAlpha=1;
+ if(s.fake)gt(s.fake,C.gate);
+ if(s.gate&&!(s.hg&&Math.abs(P.x-s.gate.x)>140))gt(s.gate,C.gate);
+ if(s.gf){ctx.save();ctx.translate(0,2*P.y+30);ctx.scale(1,-1);pman();ctx.restore()}else pman();
+ if(s.tw){ctx.globalAlpha=.55;man({x:800-P.x-14,y:P.y,w:14,h:30,face:-P.face,ph:P.ph,on:P.on},C.ink);ctx.globalAlpha=1}
+ if(s.dark){const q=ctx.createRadialGradient(P.x+7,P.y+15,30,P.x+7,P.y+15,140);q.addColorStop(0,'rgba(10,15,25,0)');q.addColorStop(1,'rgba(10,15,25,.97)');ctx.fillStyle=q;ctx.fillRect(0,0,800,450)}
+ parts=parts.filter(q=>q.t>0);parts.forEach(q=>{q.x+=q.vx;q.y+=q.vy;q.vy+=.35;q.t--;ctx.globalAlpha=Math.min(1,q.t/20);ctx.fillStyle=q.c;ctx.fillRect(q.x,q.y,5,5)});ctx.globalAlpha=1;
+ ctx.restore();
+ bubble();toastDraw();timerDraw();pauseDraw();
+ if(won)celebrate();
+}
+const TK='stickmanGateTheme';let tab='start';
+function setMode(m){const d=document.documentElement;if(m==='auto')delete d.dataset.theme;else d.dataset.theme=m;wr(TK,m);theme()}
+function showHome(t){tab=t;home=1;menu(0);for(const k in K)K[k]=0;$('home').hidden=false;
+ const b=(a,x,c)=>'<button data-a="'+a+'"'+(c?' class="'+c+'"':'')+'>'+x+'</button>',m=rd(TK)||'auto';let h='';
+ if(t==='start')h='<h2>Stickman vs.<br>the Gate</h2><p>'+pname.replace(/[&<>]/g,'')+', level '+(idx+1)+' of '+L.length+'</p>'+b('play','▶ Start','big');
+ if(t==='levels')h='<div class="lv">'+L.map((l,i)=>b('l'+i,i+1,i===idx?'sel':cl.has(i)?'done':'')).join('')+'</div>';
+ if(t==='mode')h=['light','dark','auto'].map(x=>b('m'+x,{light:'☀ Light',dark:'☾ Dark',auto:'Same as phone'}[x],x===m?'sel':'')).join('');
+ if(t==='options')h='<label>Your name <input id="hn" maxlength="16" autocomplete="off"></label>'+b('name','Save name')+b('snd','Sound: '+(snd?'on':'off'))+b('mus','Music: '+(mus?'on':'off'))+b('tm','Timer: '+(showTm?'on':'off'))+b('skins','Skins')+(AD.privacy?b('priv','Ad privacy'):'');
+ $('hb').innerHTML=h;if(t==='options')$('hn').value=pname;
+ document.querySelectorAll('#ht button').forEach(x=>x.classList.toggle('sel',x.dataset.t===t))}
+function play(){home=0;$('home').hidden=true;ac();music();draw()}
+$('ht').onclick=e=>{const b=e.target.closest('button');if(b)showHome(b.dataset.t)};
+$('hb').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
+ if(a==='play')return play();
+ if(a[0]==='l'){load(+a.slice(1));return play()}
+ if(a==='name'){$('ni').value=$('hn').value;startGame()}
+ else if(a==='snd'){snd=!snd;music()}else if(a==='mus'){mus=!mus;ac();music()}else if(a==='tm')showTm=!showTm;
+ else if(a==='skins'){play();mv='sk';return menu(1)}
+ else if(a==='priv'){try{AD.sdk.showPrivacyOptionsForm()}catch(x){}}
+ else if(a[0]==='m')setMode(a.slice(1));
+ save();opts();showHome(tab)};
+setMode(rd(TK)||'auto');
+let last=0,acc=0;
+function loop(t){AD.sync();acc+=Math.min(100,t-last);last=t;let n=0;while(acc>=1000/60){step();acc-=1000/60;n++}if(n&&!home)draw();requestAnimationFrame(loop)}
+load(Math.min(L.length-1,Math.max(0,+sv.i||0)));nmo=0;started=1;$('nm').hidden=true;if(!hadName){const o=rd(SK);if(o&&!rd(pkey())){wr(pkey(),o);profile();load(+sv.i||0)}}hadName=true;wr(NK+':set',1);try{localStorage.setItem(NK,pname)}catch(e){}
+showHome('start');AD.init();requestAnimationFrame(t=>{last=t;loop(t)});
+</script>
+</body>
+</html>

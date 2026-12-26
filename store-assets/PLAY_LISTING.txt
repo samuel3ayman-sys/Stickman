@@ -1,0 +1,35 @@
+GOOGLE PLAY LISTING TEXT (copy and paste)
+
+App name (max 30):
+Stickman vs. the Gate
+
+Short description (max 80):
+Just walk to the gate. 100 troll levels where nothing is what it seems.
+
+Full description (max 4000):
+Just walk to the gate. What could go wrong?
+
+Guide your stickman through 100 hand-drawn levels where the spikes move, the floor disappears, and even the gate has a mind of its own. Nothing is what it seems. Expect to fail, laugh, and try again.
+
+• 100 short troll levels with surprise traps, fake gates and wacky mechanics
+• Funny messages that roast your death count
+• Run, jump and dash with simple touch controls
+• Unlock skins and hats as you play
+• A new daily challenge level every day, with a streak counter
+• Optional speedrun timer and best times for every level
+• Share your death count with friends and challenge them
+
+Easy to play, hard to trust. How far can you get?
+
+Category: Games > Arcade (or Platformer)
+Tags: platformer, arcade, casual, hard games
+Contains ads: YES
+In-app purchases: NO
+Target audience: 13+ (NOT "children / Families")
+Content rating questionnaire: answer honestly. The game has cartoon "violence" only in the sense of a stick figure dying to spikes, no blood, no gambling, no user-to-user chat.
+
+DATA SAFETY FORM (guidance, check against Google's current form):
+- Data collected: "Device or other IDs" (advertising ID) via Google AdMob, for Advertising. 
+- The app itself collects no account, location, contacts or personal info.
+- Data is encrypted in transit: yes (Google ads SDK).
+- Privacy policy URL: host PRIVACY_POLICY.md somewhere public (see README) and paste the link.
