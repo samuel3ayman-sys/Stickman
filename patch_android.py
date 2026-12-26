@@ -22,24 +22,26 @@ if INTER and REWARD:
 
 gp='android/app/build.gradle'
 g=open(gp,encoding='utf8').read()
-marker="    buildTypes {\n        release {\n            minifyEnabled true\n"
-if 'KEYSTORE_FILE' not in g and marker in g:
-    g=g.replace(marker,"""    signingConfigs {
-        release {
-            def ks = System.getenv("KEYSTORE_FILE")
-            if (ks) {
-                storeFile file(ks)
+if 'KEYSTORE_FILE' not in g:
+    g+="""
+// same key on every build, so a new APK installs over the old one
+android.defaultConfig.versionCode Integer.parseInt(System.getenv("GITHUB_RUN_NUMBER") ?: "1")
+if (System.getenv("KEYSTORE_FILE")) {
+    android {
+        signingConfigs {
+            fixed {
+                storeFile file(System.getenv("KEYSTORE_FILE"))
                 storePassword System.getenv("KEYSTORE_PASSWORD")
                 keyAlias System.getenv("KEY_ALIAS")
                 keyPassword System.getenv("KEY_PASSWORD")
             }
         }
+        buildTypes {
+            debug { signingConfig signingConfigs.fixed }
+            release { signingConfig signingConfigs.fixed }
+        }
     }
-    buildTypes {
-        release {
-            if (System.getenv("KEYSTORE_FILE")) {
-                signingConfig signingConfigs.release
-            }
-            minifyEnabled true
-""");open(gp,'w',encoding='utf8').write(g);print('release signing hook added')
-else:print('NOTE: release signing hook not added (debug APK still builds)')
+}
+"""
+    open(gp,'w',encoding='utf8').write(g)
+print('signing and version number added')
