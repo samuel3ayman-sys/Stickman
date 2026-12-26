@@ -1,0 +1,15 @@
+{
+  "appId": "com.samapps.stickmanvsthegate",
+  "appName": "Stickman vs. the Gate",
+  "webDir": "www",
+  "backgroundColor": "#cdd9e2",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}
