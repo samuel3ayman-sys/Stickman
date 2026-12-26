@@ -1,17 +1,18 @@
 name: Build Android app
 
-# Runs on GitHub's servers, so you do NOT need Android Studio on your own computer.
-# Start it from the "Actions" tab -> "Build Android app" -> "Run workflow".
+# Builds on GitHub's servers: you do not need Android Studio.
+# Run it from the "Actions" tab: "Build Android app" > "Run workflow".
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 
 jobs:
   build:
     runs-on: ubuntu-latest
     env:
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
+      ADMOB_INTERSTITIAL_ID: ${{ secrets.ADMOB_INTERSTITIAL_ID }}
+      ADMOB_REWARDED_ID: ${{ secrets.ADMOB_REWARDED_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,22 +22,26 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Install packages and copy the game into the app
+      - name: Put the files where the app expects them
         run: |
-          npm ci
+          mkdir -p www assets
+          cp index.html www/index.html
+          cp icon-only.png icon-foreground.png icon-background.png splash.png splash-dark.png assets/
+      - name: Install and create the Android project
+        run: |
+          npm install
+          npx cap add android
+          python3 patch_android.py
+          npx capacitor-assets generate --android
           npx cap sync android
-
-      # 1) A test app you can install on your own phone (debug build, test ads)
-      - name: Build debug APK
+      - name: Build the APK (installable test app)
         working-directory: android
         run: ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: stickman-debug-apk
+          name: stickman-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
-
-      # 2) The file you upload to Google Play (only runs once you've added the 4 signing secrets)
-      - name: Build signed release bundle (.aab)
+      - name: Build the signed bundle for Google Play (only if you added the signing secrets)
         if: env.KEYSTORE_BASE64 != ''
         working-directory: android
         env:
@@ -50,5 +55,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: env.KEYSTORE_BASE64 != ''
         with:
-          name: stickman-release-aab
+          name: stickman-play-bundle
           path: android/app/build/outputs/bundle/release/app-release.aab

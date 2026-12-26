@@ -100,9 +100,35 @@ canvas{width:100%;height:100%}
  #tc .g:last-child button[data-k=arrowup]{min-height:84px}
  #tc .g:last-child button[data-k=shift]{min-height:54px}
 }
+
+/* ---- home screen ---- */
+#home{position:fixed;inset:0;z-index:50;display:flex;gap:24px;align-items:stretch;justify-content:center;font-family:system-ui,Roboto,sans-serif;color:#fff;background:radial-gradient(circle at 25% 30%,#1d6b62,transparent 55%),linear-gradient(160deg,#14283d,#090f1a);padding:calc(14px + env(safe-area-inset-top,0px)) calc(24px + env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) calc(24px + env(safe-area-inset-left,0px))}
+#home[hidden]{display:none}
+#hero{flex:1;max-width:430px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:8px}
+#hero h1{display:block;margin:0;font-size:clamp(34px,11vh,60px);line-height:.95;font-weight:900;text-shadow:0 5px 0 #000a}
+#hero h1 small{display:block;font-size:.5em;color:#ffd64a}
+#hero svg{width:100%;max-height:36vh}
+#hp{font-size:14px;opacity:.85}
+#hm{width:min(340px,100%);display:flex;flex-direction:column;gap:14px;overflow:auto;padding:2px 2px 8px}
+#hm>:first-child{margin-top:auto}#hm>:last-child{margin-bottom:auto}
+#home button,#home input{flex:none;font:800 21px system-ui,Roboto,sans-serif;color:#fff;background:#24405e;border:0;border-radius:14px;min-height:56px;box-shadow:0 5px 0 #0008;touch-action:manipulation}
+#home button:active{transform:translateY(4px);box-shadow:0 1px 0 #0008}
+#home button.go{background:#ffd64a;color:#14202b;font-size:28px;min-height:70px}
+#home button.on{background:#27a873}
+#home button.done{color:#6ff0bb}
+.hh{display:flex;align-items:center;gap:14px}.hh button{padding:0 18px}.hh h2{margin:0;font-size:28px}
+.lv{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:10px;padding-bottom:6px}
+.nr{display:flex;gap:8px}.nr input{min-width:0;flex:1!important;padding:0 12px;background:#fff!important;color:#14202b!important}.nr button{padding:0 14px}
+@media (orientation:portrait){#home{flex-direction:column;align-items:center;gap:10px}#hero{flex:none}#hm{flex:1;min-height:0}}
+/* larger touch controls */
+@media (pointer:coarse){#tc button{min-height:clamp(100px,17vh,140px);font-size:32px}#gear{width:52px;height:40px}}
+@media (pointer:coarse) and (orientation:landscape){#tc .g,#tc .g:first-child,#tc .g:last-child{width:144px}#tc button{min-height:96px;font-size:25px}
+ #tc .g:last-child button[data-k=arrowup]{min-height:100px}#tc .g:last-child button[data-k=shift]{min-height:66px}
+ #stage{padding-left:calc(156px + env(safe-area-inset-left,0px));padding-right:calc(156px + env(safe-area-inset-right,0px))}#msg{padding:0 152px}}
 </style>
 </head>
 <body>
+<div id="home"><div id="hero"><h1>STICKMAN<small>VS. THE GATE</small></h1><svg viewBox="0 0 300 130" aria-hidden="true"><path d="M200 118V60a34 34 0 0 1 68 0v58z" fill="#ffd64a"/><path d="M0 119h300" stroke="#fff" stroke-width="4"/><path d="M118 118l14-28 14 28 14-28 14 28z" fill="#ff5a52"/><g stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none"><circle cx="82" cy="24" r="14"/><path d="M76 39L62 72M74 46L48 44L36 28M74 46l24 10 18-14M62 72L38 82 26 104M62 72l26 10 4 24"/></g></svg><div id="hp"></div></div><div id="hm"></div></div>
 <main>
 <h1>Stickman vs. the Gate</h1>
 <div id="hud"><button id="gear" type="button" aria-label="Settings">⚙</button><span id="lvl"></span><button id="sk2" type="button" hidden>Skip level</button><span id="dth"></span></div>
@@ -116,13 +142,13 @@ canvas{width:100%;height:100%}
 <script>
 const G=400,cv=document.getElementById('c'),ctx=cv.getContext('2d'),$=id=>document.getElementById(id);
 let C={},idx=0,S,P,dead=0,won=0,deaths=0,mem={},ld=0,mo=0,cl=new Set();
-let skin=0,unl=new Set([0]),showTm=0,dly={},snd=1,mus=0,sv={},pname='',nmo=1,started=0,bub=null,cel=0,fw=[],bt={},ach=new Set(),tt=0,lt=0,idle=0,pz=0,toast=null,parts=[];const SK='stickmanGateSavev3',NK='stickmanGateName';
+let skin=0,unl=new Set([0]),showTm=0,dly={},snd=1,mus=0,sv={},pname='',nmo=1,started=0,bub=null,cel=0,fw=[],bt={},ach=new Set(),tt=0,lt=0,idle=0,pz=0,home=1,toast=null,parts=[];const SK='stickmanGateSavev3',NK='stickmanGateName';
 const pkey=()=>SK+':'+(pname||'guest').toLowerCase();
 function rd(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
 function wr(k,o){try{localStorage.setItem(k,JSON.stringify(o))}catch(e){}}
 function profile(){sv=rd(pkey())||{};bt=sv.b||{};ach=new Set(sv.a||[]);tt=+sv.t||0;cl=new Set(sv.cl||[]);deaths=+sv.d||0;snd=sv.s===0?0:1;mus=sv.m?1:0;skin=+sv.sk||0;unl=new Set(sv.us||[0]);unl.add(0);if(!unl.has(skin))skin=0;showTm=sv.tm?1:0;dly=sv.dl||{}}
 try{pname=localStorage.getItem(NK)||''}catch(e){}
-let hadName=!!pname;profile();
+let hadName=!!pname;if(!pname)pname='Player1';profile();
 function save(){if(nmo)return;wr(pkey(),{cl:[...cl],d:deaths,i:idx,s:snd?1:0,m:mus?1:0,b:bt,a:[...ach],t:tt,sk:skin,us:[...unl],tm:showTm?1:0,dl:dly})}
 /* ===== Portal SDK + ads (CrazyGames / Poki). Nothing loads when the game runs on your own site. =====
    Test it anywhere:  yourfile.html?portal=test   (fake 3-second ads)
@@ -158,7 +184,7 @@ AD.init=async()=>{try{
 }catch(e){}
  AD.last=AD.p==='test'?0:Date.now();AD.play=0;if(AD.p==='test')testBadge();opts();AD.sync()};
 /* tells the portal when the player is actually playing (needed for their stats and ad timing) */
-AD.sync=()=>{const pl=!!started&&!(won||mo||nmo||pz||AD.busy);if(pl===!!AD.play)return;AD.play=pl;if(!AD.sdk)return;
+AD.sync=()=>{const pl=!!started&&!(won||mo||nmo||pz||home||AD.busy);if(pl===!!AD.play)return;AD.play=pl;if(!AD.sdk)return;
  try{if(AD.p==='crazygames')pl?AD.sdk.game.gameplayStart():AD.sdk.game.gameplayStop();else if(AD.p==='poki')pl?AD.sdk.gameplayStart():AD.sdk.gameplayStop()}catch(e){}};
 /* AD.show('midgame'|'rewarded') -> Promise<boolean>: true only if the ad was watched. Game pauses and mutes while it runs. */
 AD.show=type=>new Promise(res=>{
@@ -212,7 +238,7 @@ const SC=[261.6,293.7,329.6,392,440,523.3];
 function music(){clearInterval(mt);if(mus&&snd)mt=setInterval(()=>{mi++;tone(SC[Math.random()*SC.length|0],.22,'triangle',.03);if(mi%4==0)tone(SC[(mi/4)%3|0]/2,.5,'sine',.04)},280)}
 function nameHint(){const v=($('ni').value||'').trim(),d=v&&rd(SK+':'+v.toLowerCase());$('nh').textContent=!v?'Type a name to save your progress.':d?('Welcome back! Level '+((+d.i||0)+1)+' · '+((d.cl||[]).length)+' beaten · '+(+d.d||0)+' deaths'):'New player. Fresh start!'}
 function showName(){nmo=1;$('ni').value=pname;nameHint();$('nm').hidden=false;setTimeout(()=>{try{$('ni').focus()}catch(e){}},0)}
-function startGame(){const v=(($('ni').value||'').trim().replace(/\s+/g,' ').slice(0,16))||'Player';
+function startGame(){const v=(($('ni').value||'').trim().replace(/\s+/g,' ').slice(0,16))||'Player1';
  if(started&&v===pname){nmo=0;$('nm').hidden=true;ac();return}
  if(pname){nmo=0;save()}
  pname=v;
@@ -239,7 +265,7 @@ const sp=(x,w=40)=>({x,y:G-16,w,h:16}),pop=(s,x,w)=>s.spikes.push(sp(x,w)),
 
 /* ===== v4: sharp rendering at the phone's real resolution + zoom camera for tall screens ===== */
 const VIEW={z:1,vw:800,vh:450,k:1,cx:0,cy:0,snap:1};var OW=800,OH=450;var htc;
-function fit(){const r=cv.getBoundingClientRect();if(!r.width||!r.height)return;const d=Math.min(window.devicePixelRatio||1,2.5),w=Math.round(r.width*d),h=Math.round(r.height*d);
+function fit(){const r=cv.getBoundingClientRect();if(!r.width||!r.height)return;const d=Math.min(window.devicePixelRatio||1,1.75),w=Math.round(r.width*d),h=Math.round(r.height*d);
  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
  const a=w/h;VIEW.z=a>=1.6?1:Math.max(1,Math.min(1.5,800/(450*a)));VIEW.vw=800/VIEW.z;VIEW.vh=VIEW.vw/a;VIEW.k=w/VIEW.vw;VIEW.snap=1}
 function buildHt(){htc=document.createElement('canvas');htc.width=1600;htc.height=900;const h=htc.getContext('2d');h.scale(2,2);h.fillStyle=C.ink;h.globalAlpha=.07;
@@ -1168,7 +1194,7 @@ function skinSvg(i){const k=SKINS[i],col=k.c||'#14202b';let h='';
 function settingsHtml(){return '<div class="st">⚙ Settings</div><button data-a="resume" class="pri">▶ Resume</button><button data-a="restart">↻ Restart level</button>'+
  '<button data-a="snd">Sound: '+(snd?'on':'off')+'</button><button data-a="mus">Music: '+(mus?'on':'off')+'</button>'+
  '<button data-a="skins">🎩 Skins</button><button data-a="timer">⏱ Timer: '+(showTm?'on':'off')+'</button>'+
- '<button data-a="name">👤 '+(pname||'Player')+'</button>'+(HIDE_FS||!document.fullscreenEnabled?'':'<button data-a="fs">⛶ Fullscreen</button>')+
+ '<button data-a="home">⌂ Home</button>'+(HIDE_FS||!document.fullscreenEnabled?'':'<button data-a="fs">⛶ Fullscreen</button>')+
  (HIDE_SHARE?'':'<button data-a="share">📣 Share</button>')+(AD.privacy?'<button data-a="privacy">Ad privacy</button>':'')+
  '<button id="rp" class="rp">Reset all progress</button>'}
 function skinsHtml(){return '<div class="st">🎩 Skins</div><button data-a="settings" class="pri">← Back</button><div class="skg">'+SKINS.map((k,i)=>{const u=unl.has(i);return '<button data-s="'+i+'"'+(i==skin?' class="cur"':'')+'>'+skinSvg(i)+'<small>'+k.n+'</small><small>'+(u?(i==skin?'✓ in use':'tap to equip'):'🔒 '+(adOn()?'watch ad or ':'')+k.d+' deaths')+'</small></button>'}).join('')+'</div>'}
@@ -1180,7 +1206,7 @@ $('gear').onclick=()=>{if(!nmo&&!won)menu()};$('sel').onclick=e=>{const b=e.targ
   if(a==='resume')menu(0);else if(a==='restart'){menu(0);reset()}
   else if(a==='snd'){snd=!snd;music();save();menu(1)}else if(a==='mus'){mus=!mus;ac();music();save();menu(1)}
   else if(a==='skins'){mv='sk';menu(1)}else if(a==='settings'){mv='st';menu(1)}
-  else if(a==='timer'){showTm=!showTm;save();menu(1)}else if(a==='name'){save();menu(0);showName()}
+  else if(a==='timer'){showTm=!showTm;save();menu(1)}else if(a==='home'){save();menu(0);showHome()}
   else if(a==='fs'){try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(x){}}
   else if(a==='share')shareScore();else if(a==='privacy'){try{AD.sdk.showPrivacyOptionsForm()}catch(x){}}return}
  if(b.dataset.s!==undefined){unlockSkin(+b.dataset.s).then(()=>menu(1));return}
@@ -1251,12 +1277,12 @@ function pauseDraw(){if(!pz||won||nmo)return;ctx.save();ctx.globalAlpha=.85;ctx.
 function die(c){if(dead)return;const nr=nearGate();dsound(c);burst(P.x+7,P.y+15,16);dead=26;pow={t:46,x:P.x+7,y:P.y-8,w:POW[c]||'OOF!',s:Math.random()*.4-.2};shake=9;if(c==='hand'||c==='tentacle'||c==='chomp')P.hid=1;deaths++;ld++;hud();gainDeaths();checkSkins();if(ld%10==0)bub={t:300,x:pick(comic(pname||'friend'))};else bub={t:110,x:pick(QUIPS[c]||QUIPS.spike)};let t=byTot[deaths]||byLvl[ld]||pick(nr?close:c==='time'?timeMsg:c==='fall'&&Math.random()<.6?fallMsg:ld>=6?rage:roast);if(ld>=skN()&&idx+1<L.length)t+=(matchMedia('(pointer:coarse)').matches?' (Tap Skip':' (Press N')+(adOn()?' to skip this level by watching a short ad.)':' to skip this level.)');msg(t);
  if(AD.p==='poki'||ld%(AD.p==='test'?3:8)==0)setTimeout(()=>{if(!won&&!mo&&!nmo&&!pz)AD.show('midgame')},700)}
 const K={};
-addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT'){if(e.key==='Enter')startGame();return}const k=e.key.toLowerCase();if(['arrowleft','arrowright','arrowup','arrowdown',' '].includes(k))e.preventDefault();K[k]=1;ac();
+addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT'){if(e.key==='Enter')e.target.blur();return}if(home)return;const k=e.key.toLowerCase();if(['arrowleft','arrowright','arrowup','arrowdown',' '].includes(k))e.preventDefault();K[k]=1;ac();
  if(k==='r'&&!won&&!mo)reset();if(k==='p'&&!won&&!nmo){pz=!pz;opts()}if(k==='m'){snd=!snd;music();opts();save()}if(k==='escape'){if(!nmo&&!won&&!AD.busy)menu()}if(k==='n')skipLevel();if(k==='enter'&&won){deaths=0;tt=0;load(0)}});
 addEventListener('keyup',e=>K[e.key.toLowerCase()]=0);addEventListener('blur',()=>{for(const k in K)K[k]=0});
 const hit=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
 function step(){
- if(won||mo||nmo||pz||AD.busy)return;if(bub&&bub.t>0)bub.t--;
+ if(won||mo||nmo||pz||home||AD.busy)return;if(bub&&bub.t>0)bub.t--;
  if(dead){if(--dead<=0)reset();return}
  const p=P,s=S;
  if(p.ride&&p.ride.cv)p.x+=p.ride.cv;
@@ -1323,10 +1349,33 @@ function draw(){
  powDraw();ctx.setTransform(v.k,0,0,v.k,0,0);bubble();capDraw();toastDraw();timerDraw();pauseDraw();
  ctx.restore();if(won){const kf=cv.width/800;ctx.save();ctx.setTransform(kf,0,0,kf,0,(cv.height-450*kf)/2);celebrate();ctx.restore()}
 }
+const TK='stickmanGateTheme';let page='main';
+function setMode(m){const d=document.documentElement;if(m==='auto')delete d.dataset.theme;else d.dataset.theme=m;wr(TK,m);theme();htc=null}
+function showHome(t){page=t||'main';home=1;for(const k in K)K[k]=0;$('home').hidden=false;
+ const b=(a,x,c)=>'<button type="button" data-a="'+a+'" class="'+(c||'')+'">'+x+'</button>',m=rd(TK)||'auto',head=x=>'<div class="hh">'+b('pmain','‹ Back')+'<h2>'+x+'</h2></div>';let h='';
+ if(page==='main')h=b('play','▶  Start','go')+b('plevels','Levels')+b('pmode','Mode')+b('poptions','Options');
+ if(page==='levels')h=head('Levels')+'<div class="lv">'+L.map((l,i)=>b('l'+i,i+1,i===idx?'on':cl.has(i)?'done':'')).join('')+'</div>';
+ if(page==='mode')h=head('Mode')+['light','dark','auto'].map(x=>b('m'+x,{light:'☀  Light',dark:'☾  Dark',auto:'Same as phone'}[x],x===m?'on':'')).join('');
+ if(page==='options')h=head('Options')+'<div class="nr"><input id="hn" maxlength="16" autocomplete="off" aria-label="Your name">'+b('name','Save name')+'</div>'+b('snd','Sound: '+(snd?'on':'off'))+b('mus','Music: '+(mus?'on':'off'))+b('tm','Timer: '+(showTm?'on':'off'))+b('skins','Skins')+(AD.privacy?b('priv','Ad privacy'):'');
+ $('hm').innerHTML=h;$('hm').scrollTop=0;if(page==='options')$('hn').value=pname;
+ $('hp').textContent=pname+'  •  Level '+(idx+1)+' / '+L.length+'  •  '+cl.size+' beaten'}
+function play(){home=0;$('home').hidden=true;ac();music();fit()}
+$('hm').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
+ if(a[0]==='p'&&a!=='play'&&a!=='priv')return showHome(a.slice(1));
+ if(a==='play')return play();
+ if(a==='skins'){play();mv='sk';return menu(1)}
+ if(a[0]==='l'){load(+a.slice(1));return play()}
+ if(a==='name'){$('ni').value=$('hn').value;startGame()}
+ else if(a==='snd'){snd=!snd;music()}else if(a==='mus'){mus=!mus;ac();music()}else if(a==='tm')showTm=!showTm;
+ else if(a==='priv'){try{AD.sdk.showPrivacyOptionsForm()}catch(x){}}
+ else if(a[0]==='m')setMode(a.slice(1));
+ save();showHome(page)};
 let last=0,acc=0;
-function loop(t){AD.sync();acc+=Math.min(100,t-last);last=t;while(acc>=1000/60){step();acc-=1000/60}draw();requestAnimationFrame(loop)}
+function loop(t){AD.sync();acc+=Math.min(100,t-last);last=t;let n=0;while(acc>=1000/60){step();acc-=1000/60;n++}if(n&&!home)draw();requestAnimationFrame(loop)}
 load(Math.min(L.length-1,Math.max(0,+sv.i||0)));fit();if(window.ResizeObserver)new ResizeObserver(fit).observe(cv);addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,200));
-showName();AD.init();requestAnimationFrame(t=>{last=t;loop(t)});
+nmo=0;started=1;$('nm').hidden=true;
+if(!hadName){const o=rd(SK);if(o&&!rd(pkey())){wr(pkey(),o);profile();load(+sv.i||0)}}hadName=true;try{localStorage.setItem(NK,pname)}catch(e){}
+setMode(rd(TK)||'auto');showHome();AD.init();requestAnimationFrame(t=>{last=t;loop(t)});
 </script>
 </body>
 </html>
