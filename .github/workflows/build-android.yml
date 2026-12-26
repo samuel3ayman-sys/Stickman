@@ -32,6 +32,7 @@ jobs:
       - name: Install and create the Android project
         run: |
           npm install
+          rm -rf android
           npx cap add android
           python3 patch_android.py
           npx capacitor-assets generate --android
