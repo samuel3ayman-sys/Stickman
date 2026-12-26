@@ -36,7 +36,7 @@ jobs:
           npx cap sync android
       - name: Build the APK (installable test app)
         working-directory: android
-        run: bash gradlew assembleDebug
+        run: ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: stickman-apk
