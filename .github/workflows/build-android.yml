@@ -4,6 +4,8 @@ name: Build Android app
 # Run it from the "Actions" tab: "Build Android app" > "Run workflow".
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
 
 jobs:
   build:
