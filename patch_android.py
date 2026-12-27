@@ -33,7 +33,7 @@ if (System.getenv("KEYSTORE_FILE")) {
                 storeFile file(System.getenv("KEYSTORE_FILE"))
                 storePassword System.getenv("KEYSTORE_PASSWORD")
                 keyAlias System.getenv("KEY_ALIAS")
-                keyPassword System.getenv("KEY_PASSWORD")
+                keyPassword System.getenv("KEYSTORE_PASSWORD")  // PKCS12: same as the store password
             }
         }
         buildTypes {
