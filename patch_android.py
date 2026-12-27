@@ -45,3 +45,53 @@ if (System.getenv("KEYSTORE_FILE")) {
 """
     open(gp,'w',encoding='utf8').write(g)
 print('signing and version number added')
+
+import glob
+mp='android/app/src/main/AndroidManifest.xml';m=open(mp,encoding='utf8').read()
+if 'VIBRATE' not in m:
+    open(mp,'w',encoding='utf8').write(m.replace('<application','<uses-permission android:name="android.permission.VIBRATE"/>\n    <application',1))
+java=glob.glob('android/app/src/main/java/**/MainActivity.java',recursive=True)[0]
+pkg=open(java).read().split(';')[0]
+open(java,'w').write(pkg+""";
+
+import android.os.Bundle;
+import android.view.WindowManager;
+import androidx.activity.OnBackPressedCallback;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        }
+        hideBars();
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                getBridge().getWebView().evaluateJavascript("!!(window.onAndroidBack&&window.onAndroidBack())",
+                    used -> { if (!"true".equals(used)) moveTaskToBack(true); });
+            }
+        });
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus) hideBars();
+    }
+
+    private void hideBars() {
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        c.hide(WindowInsetsCompat.Type.systemBars());
+    }
+}
+""")
+print('full screen, keep awake and back button added')
