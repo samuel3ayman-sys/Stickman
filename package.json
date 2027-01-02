@@ -5,6 +5,7 @@
   "description": "Stickman vs. the Gate - Android app (Capacitor + AdMob)",
   "dependencies": {
     "@capacitor/android": "^9.2.0",
+    "@capacitor-community/admob": "^9.1.0",
     "@capacitor/core": "^9.2.0",
     "@capacitor/share": "^9.0.2"
   },

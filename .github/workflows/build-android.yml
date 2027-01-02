@@ -55,9 +55,13 @@ jobs:
       - name: Build the signed bundle for Google Play (only if you added the signing secrets)
         if: env.KEYSTORE_BASE64 != ''
         working-directory: android
-        run: ./gradlew bundleRelease
+        run: ./gradlew bundleRelease assembleRelease
       - uses: actions/upload-artifact@v4
         if: env.KEYSTORE_BASE64 != ''
         with:
           name: stickman-play-bundle
           path: android/app/build/outputs/bundle/release/app-release.aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stickman-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
